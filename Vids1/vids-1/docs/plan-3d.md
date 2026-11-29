@@ -9,6 +9,11 @@ cameras that cover a scene the way a film crew would. The goal is realism in two
    a cinematographer covers, an editor cuts. Each role is its own layer, with sensible
    defaults, so a plain script still renders well.
 
+**Slice 1 shipped (2026-11-29):** `stage: 3d` / `--stage 3d`, Forward+ for 3D only, the
+`kitchen_night` set (Poly Haven CC0 via `tools/polyhaven.py`), procedural mannequin actors in
+the role's colors, start marks + cheat-out, master framed for any aspect, look-at the speaker,
+screenplay sluglines and `>` action lines. 2D renders verified frame-identical to before.
+
 **Decisions (2026-11-29):**
 - **80% useful, 20% beautiful.** Basics first: sets, marks, blocking, cameras, cuts, previs.
   Beauty (asset quality, lighting polish) comes from swapping assets, not from new code.
@@ -91,22 +96,21 @@ lucas: (whisper) Prove it.
 
 ## 3. Sets (production design)
 
-A set is a Godot scene plus a small resource, so a designer works in the Godot editor and
-the Director only reads named things:
+A set is one Godot scene whose root runs `StageSet` (`domains/set/stage_set.gd`), so a
+designer works in the Godot editor and the Director only reads named things:
 
 ```
 sets/kitchen_night/
-  set.tscn          # geometry, props, lights, WorldEnvironment
-  set.tres          # Set: id, default light rig, role → start mark
-  LICENSES/         # one file per third-party asset
+  set.tscn          # root: StageSet (start_marks); geometry, props, lights, WorldEnvironment
+  assets/<id>/      # one folder per third-party asset, each with its LICENSE.txt
 ```
 
-Named nodes inside `set.tscn`, found by group:
-- **Marks** (`Marker3D`, group `mark`): `fridge`, `table`, `door`, `couch_left`.
+Named nodes inside `set.tscn`, found by folder (`Marks/`, `Setups/`, `Props/`):
+- **Marks** (`Marker3D`): `fridge`, `table`, `door`, `couch_left`.
   A mark has a position and a facing, plus optional `sit` / `lean` flags.
-- **Camera setups** (`Camera3D`, group `setup`): `master`, `kitchen_reverse`, `window`.
+- **Camera setups** (`Camera3D`): `master`, `kitchen_reverse`, `window`.
   Coverage uses these first and generates the rest.
-- **Props** (group `prop`): `fridge`, `cookie_jar`, anything an actor can interact with or
+- **Props**: `fridge`, `cookie_jar`, anything an actor can interact with or
   the camera can do an `insert` on.
 - **Navigation:** one `NavigationRegion3D` baked from the floor, so walks route around furniture.
 - **Light rigs:** child nodes named `light_day`, `light_night`, … toggled by TIME / `{light:}`.

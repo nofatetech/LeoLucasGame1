@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # render.sh - render an episode to MP4 from the command line (same steps as the Studio dock).
 #
-#   ./render.sh <episode> [style] [--lang <code>]
+#   ./render.sh <episode> [style] [--lang <code>] [--stage 2d|3d]
 #
 #   <episode>  name (cow), file (cow.md) or path (episodes/cow.md)
 #   [style]    wide | vertical | square | anaglyph | bw | crt | a universe style id.
 #              Explicit styles suffix the output (output/cow_vertical.mp4) so they never
 #              overwrite the default render. Without it, the episode's own `style:` applies.
 #   --lang     fallback language below the script's own `language:`
+#   --stage    render on the flat 2D stage or the 3D stage (default: the episode's `stage:`).
+#              A forced stage suffixes the output (output/cookie_3d.mp4).
 #
 # Output: output/<episode>[_<style>].mp4 (AVI kept only if ffmpeg is missing).
 # Needs a display: Movie Maker can't rasterize under --headless. On a box without one,
@@ -15,14 +17,16 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-usage() { sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-1}"; }
+usage() { sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-1}"; }
 die() { echo "render.sh: $*" >&2; exit 1; }
 
-episode="" style="" lang=""
+episode="" style="" lang="" force_stage=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -h|--help) usage 0 ;;
     --lang) [[ $# -ge 2 ]] || die "--lang needs a value"; lang="$2"; shift 2 ;;
+    --stage) [[ $# -ge 2 ]] || die "--stage needs 2d or 3d"; force_stage="$2"; shift 2
+             [[ "$force_stage" == 2d || "$force_stage" == 3d ]] || die "--stage must be 2d or 3d" ;;
     -*) die "unknown option $1" ;;
     *) if [[ -z "$episode" ]]; then episode="$1"; elif [[ -z "$style" ]]; then style="$1"
        else die "too many arguments"; fi; shift ;;
@@ -57,6 +61,12 @@ if [[ -n "$effective" ]]; then
   [[ "$resolution" == "0 0" ]] && resolution=""   # shader-only style: keep project size
 fi
 
+# --- renderer: 3D episodes (`stage: 3d`) need Forward+ for real lighting; 2D keeps Compatibility ---
+stage="$(awk 'NR==1&&/^---/{f=1;next} f&&/^---/{exit} f&&/^stage:/{sub(/^stage:[ \t]*/,"");gsub(/["\x27]/,"");print tolower($0)}' "$episode")"
+[[ -n "$force_stage" ]] && stage="$force_stage"
+renderer=()
+[[ "$stage" == "3d" ]] && renderer=(--rendering-method forward_plus)
+
 # --- display ---
 runner=()
 if [[ -z "${DISPLAY:-}" && -z "${WAYLAND_DISPLAY:-}" ]]; then
@@ -76,14 +86,15 @@ fi
 
 # --- render ---
 mkdir -p output
-out="output/$name${style:+_$style}"
+out="output/$name${force_stage:+_$force_stage}${style:+_$style}"
 user_args=(--render --episode "res://$episode")
 [[ -n "$style" ]] && user_args+=(--style "$style")
 [[ -n "$lang" ]] && user_args+=(--language "$lang")
-echo "render.sh: $episode → $out.mp4 (style: ${effective:-default}${resolution:+, ${resolution/ /×}})"
+[[ -n "$force_stage" ]] && user_args+=(--stage "$force_stage")
+echo "render.sh: $episode → $out.mp4 (style: ${effective:-default}${resolution:+, ${resolution/ /×}}${renderer:+, stage 3d})"
 rm -f "$out.avi"
-"${runner[@]}" godot --path . --fixed-fps 30 --write-movie "$out.avi" res://scenes/main.tscn \
-  -- "${user_args[@]}" 2>&1 | grep -E "Director|Done recording|frames at|ERROR|WARNING" || true
+"${runner[@]}" godot --path . "${renderer[@]}" --fixed-fps 30 --write-movie "$out.avi" res://scenes/main.tscn \
+  -- "${user_args[@]}" 2>&1 | grep -E "Director|Stage3D|Done recording|frames at|ERROR|WARNING" || true
 [[ -s "$out.avi" ]] || die "render produced no video ($out.avi missing or empty)"
 
 # --- transcode ---

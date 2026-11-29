@@ -277,8 +277,10 @@ func _render_one(ep: EpisodeRef) -> void:
 	var out := out_dir.path_join(ep.md_path.get_file().get_basename() + ".avi")
 	var style := _structural_style(ep)
 	_write_override(style)   # resolution is baked at launch via override.cfg
-	var args := [
-		"--path", _project_dir(),
+	var args := ["--path", _project_dir()]
+	if ScriptParser.parse_file(ep.md_path).stage == "3d":
+		args += ["--rendering-method", "forward_plus"]   # real lighting for 3D sets
+	args += [
 		"--fixed-fps", str(_show.fps),
 		"--write-movie", out,
 		MAIN_SCENE,

@@ -1,5 +1,6 @@
 # ScriptParser - turns an episode .md into an EpisodeScript. Subset of docs/timeline-spec.md:
-# frontmatter (episode/title/cast), "## Scene:" headers, dialogue lines, and [wait]/directives.
+# frontmatter (episode/title/cast/stage/set), scene headers ("## Scene:" or screenplay-style
+# "## INT. KITCHEN — NIGHT"), "> action" lines (reader-only), dialogue lines, and directives.
 # Forward-compatible: unknown directives warn and are skipped, never fatal.
 class_name ScriptParser
 extends RefCounted
@@ -32,14 +33,15 @@ static func parse_text(text: String) -> EpisodeScript:
 		i += 1
 		if line == "":
 			continue
-		if line.begins_with("## Scene:"):
-			var parsed := _parse_scene_header(line.substr(9))
+		var heading := _scene_heading(line)
+		if heading != "":
+			var parsed := _parse_scene_header(heading)
 			scene = parsed.name
 			scene_mood = parsed.mood
 			scene_grade = parsed.grade
 			continue
-		if line.begins_with("#"):
-			continue                                  # heading / comment
+		if line.begins_with("#") or line.begins_with(">"):
+			continue                                  # heading / comment / action line
 		var beats := []
 		if line.begins_with("["):
 			beats = _strip_directives(line).events    # directive-only line
@@ -53,6 +55,16 @@ static func parse_text(text: String) -> EpisodeScript:
 			b["scene_grade"] = scene_grade
 			ep.beats.append(b)
 	return ep
+
+# Text after a scene heading, or "" if the line isn't one. Accepts "## Scene: kitchen — night"
+# and screenplay sluglines "## INT. KITCHEN — NIGHT", "## EXT. ...", "## INT./EXT. ...".
+static func _scene_heading(line: String) -> String:
+	if line.begins_with("## Scene:"):
+		return line.substr(9)
+	for p in ["## INT./EXT.", "## INT.", "## EXT."]:
+		if line.begins_with(p):
+			return line.substr(3)
+	return ""
 
 # "kitchen — night {mood: tense, grade: noir}" -> {name, mood, grade}.
 # The {...} block is comma-separated `key: value` pairs (mood/grade today; light/lens later).
@@ -162,6 +174,8 @@ static func _parse_front_line(raw: String, ep: EpisodeScript) -> void:
 		"language": ep.language = _unquote(val)
 		"mood": ep.mood = _unquote(val)
 		"style": ep.style = _unquote(val)
+		"stage": ep.stage = _unquote(val).to_lower()
+		"set": ep.set_id = _unquote(val)
 		"cast": ep.cast = _parse_inline_map(val)
 
 static func _parse_inline_map(val: String) -> Dictionary:

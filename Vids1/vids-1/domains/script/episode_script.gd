@@ -12,6 +12,8 @@ extends Resource
 @export var language: String = ""     # episode default language ("" = inherit show/global)
 @export var mood: String = ""         # episode default mood ("" = none / inherit)
 @export var style: String = ""        # render style: resolution + post shader ("" = default)
+@export var stage: String = "2d"      # "2d" (flat stage) | "3d" (sets/actors/cameras, docs/plan-3d.md)
+@export var set_id: String = ""       # 3D set: sets/<id>/set.tscn ("" = void set)
 @export var cast: Dictionary = {}     # alias -> cast id
 @export var beats: Array = []
 

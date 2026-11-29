@@ -191,7 +191,12 @@ deterministic, no engine fork. **Auto + override**; keep it simple, ship per sli
 ### M11 — 3D scenes, run like a real production  ⬜  (plan: [`plan-3d.md`](plan-3d.md))
 A 3D stage next to the 2D one, sharing the script grammar and the Director's beat clock.
 Crew roles as layers (writer, casting, sets, blocking, coverage, editing, prep check, render tiers).
-- [ ] **Slice 1 — 3D stage skeleton** (`stage: 3d`, Forward+, set + mannequins on marks)
+- [x] **Slice 1 — 3D stage skeleton**: `stage: 3d` (or `render.sh --stage 3d`) → Forward+,
+      `Stage3D` loads `sets/<id>/set.tscn` (from `set:` or the scene's location — time slug, else a
+      void set), procedural `Actor3D` mannequins in the role's colors on start marks, cheat-out,
+      master framed per aspect, listeners look at the speaker. Parser: `## INT./EXT.` sluglines,
+      `> action` lines. Set `kitchen_night` from Poly Haven (CC0, `tools/polyhaven.py`).
+      Verified: wide + vertical renders pass `inspect.sh`; 2D `cookie` frame-identical to `main`.
 - [ ] **Slice 2 — Blocking** (marks, nav walks, sit/stand/turn/look-at)
 - [ ] **Slice 3 — Cameras** (shots, lenses, setups, auto-coverage + cutting)
 - [ ] **Slice 4 — Previs tier + prep check**

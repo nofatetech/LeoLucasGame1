@@ -17,7 +17,8 @@ const MUSIC_DB := -8.0
 const MUSIC_DUCK_DB := -20.0
 const AMBIENCE_DB := -16.0
 
-var _cast := {}
+var _cast := {}   # cast id -> Character (2D) or Actor3D (3D); same speak/data contract
+var _stage3d: Stage3D   # set when the episode says `stage: 3d`
 var _episode_language := ""
 var _fallback_language := ""   # show/season default, passed by the Studio dock via --language
 var _spans := {}   # "music"/"ambience" name -> AudioStreamPlayer (active spans)
@@ -65,7 +66,13 @@ func run() -> void:
 	# Spawn after the first frame: adding to Main during _ready() trips Godot's
 	# "parent busy setting up children" guard and the nodes never enter the tree.
 	await get_tree().process_frame
-	_build_cast(script)
+	var forced := _cmdline_value("--stage")   # render.sh --stage 2d|3d
+	if forced != "":
+		script.stage = forced
+	if script.stage == "3d":
+		_build_stage_3d(script)
+	else:
+		_build_cast(script)
 	await get_tree().process_frame   # let characters' _ready run
 
 	for i in script.beats.size():
@@ -89,7 +96,7 @@ func run() -> void:
 		get_tree().quit()
 
 func _play_say(beat: Dictionary, index: int) -> void:
-	var c: Character = _cast.get(beat.speaker)
+	var c = _cast.get(beat.speaker)
 	if c == null:
 		Log.warning("No cast member for '%s', skipping line" % beat.speaker, "Director")
 		return
@@ -97,6 +104,8 @@ func _play_say(beat: Dictionary, index: int) -> void:
 	for ev in beat.get("directives", []):
 		_fire_event(ev)
 	var clip := _clip_for(c, beat)
+	if _stage3d:
+		_stage3d.on_say(beat.speaker)   # staging: who looks at whom
 	_set_subtitle(c.data.display_name, beat.text)
 	EventBus.beat_started.emit(index, beat.text)
 	_duck_music(MUSIC_DUCK_DB, 0.12)
@@ -108,7 +117,7 @@ func _play_say(beat: Dictionary, index: int) -> void:
 
 ## Real TTS clip if a voice resolves for the beat's language; else a placeholder tone.
 ## Returns {wav: AudioStreamWAV, dur: float} - dur drives the playhead.
-func _clip_for(c: Character, beat: Dictionary) -> Dictionary:
+func _clip_for(c: Node, beat: Dictionary) -> Dictionary:
 	var lang := _resolve_language(beat, c)
 	var model: String = c.data.voice_for(lang)
 	if model != "":
@@ -121,7 +130,7 @@ func _clip_for(c: Character, beat: Dictionary) -> Dictionary:
 
 ## Language for a line, most specific first:
 ## @lang -> character -> episode (.md) -> show/season (--language) -> hard default.
-func _resolve_language(beat: Dictionary, c: Character) -> String:
+func _resolve_language(beat: Dictionary, c: Node) -> String:
 	if beat.get("lang", "") != "":
 		return beat.lang
 	if c.data.language != "":
@@ -376,6 +385,80 @@ func _clear_slide() -> void:
 	if _slide and is_instance_valid(_slide):
 		_slide.queue_free()
 	_slide = null
+
+# --- 3D stage (docs/plan-3d.md) ---
+
+## Hide the flat backdrop, load the set, and cast each speaking role as an Actor3D. The
+## role's CharacterData (name, voice, colors) comes from the same universe files as 2D.
+func _build_stage_3d(script: EpisodeScript) -> void:
+	var stage := get_parent().get_node_or_null("Stage") as CanvasLayer
+	if stage:
+		stage.visible = false
+	var ids := _speaker_ids(script)
+	var datas := {}
+	for id in ids:
+		datas[id] = _character_data(id)
+	_stage3d = Stage3D.new()
+	_stage3d.name = "Stage3D"
+	add_sibling(_stage3d, true)
+	var set_id := _resolve_set_id(script)
+	_cast = _stage3d.build(set_id, ids, datas, _viewport_size())
+	_layout_stage(_viewport_size(), _viewport_size().x / _viewport_size().y < 0.9, 0.0)
+	Log.info("Stage: 3d (set=%s, renderer=%s)" % [set_id if set_id else "void",
+		RenderingServer.get_current_rendering_method()], "Director")
+
+## Set, most specific first: frontmatter `set:` -> first scene's location + time as a slug
+## ("kitchen — night" / "INT. KITCHEN — NIGHT" -> kitchen_night) -> location alone -> "" (void).
+func _resolve_set_id(script: EpisodeScript) -> String:
+	if script.set_id != "":
+		return script.set_id
+	var scene := ""
+	for beat in script.beats:
+		if str(beat.get("scene", "")) != "":
+			scene = str(beat.scene)
+			break
+	var s := scene.to_lower()
+	for p in ["int./ext.", "int.", "ext."]:
+		if s.begins_with(p):
+			s = s.substr(p.length())
+	var parts := s.split("—")
+	var location := parts[0].strip_edges().replace(" ", "_")
+	var both := location
+	if parts.size() > 1:
+		both += "_" + parts[1].strip_edges().replace(" ", "_")
+	for id in [both, location]:
+		if id != "" and ResourceLoader.exists("res://sets/%s/set.tscn" % id):
+			return id
+	return ""
+
+## Speaking roles in first-line order.
+func _speaker_ids(script: EpisodeScript) -> Array:
+	var ids := []
+	for beat in script.beats:
+		if beat.get("type") == "say" and not ids.has(beat.speaker):
+			ids.append(beat.speaker)
+	return ids
+
+## A role's CharacterData, read from its universe file (the 2D body is built and discarded).
+func _character_data(id: String) -> CharacterData:
+	var c := CastRegistry.create(id)
+	if c == null:
+		Log.error("Unknown cast id: " + id, "Director")
+		var d := CharacterData.new()
+		d.id = id
+		d.display_name = id.capitalize()
+		return d
+	var data: CharacterData = (c.data if c.data else CharacterData.new()).duplicate()
+	if data.id == "":
+		data.id = id
+	# Hand-drawn (.tscn) heroes keep their colors on the shapes, not in the data: copy them
+	# so the 3D actor reads as the same character (Leo red, Lucas blue).
+	for pair in [["Body", "body_color"], ["Head", "skin_color"], ["Hair", "hair_color"]]:
+		var shape := c.get_node_or_null(pair[0]) as Polygon2D
+		if shape:
+			data.set(pair[1], shape.color)
+	c.free()
+	return data
 
 # A character is drawn feet-at-origin and stands ~224px tall, ~58px half-wide at scale 1.
 # Tune these if you redraw the cast; the composition math derives everything from them.
