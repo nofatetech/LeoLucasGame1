@@ -77,6 +77,12 @@ if [[ -z "${DISPLAY:-}" && -z "${WAYLAND_DISPLAY:-}" ]]; then
   runner=(xvfb-run -a)
 fi
 command -v godot >/dev/null || die "godot not on PATH"
+# A fresh clone or worktree has no .godot/ import cache: without it, class names don't resolve
+# and the episode never finishes (the render runs forever). Import once first.
+if [[ ! -f .godot/global_script_class_cache.cfg ]]; then
+  echo "render.sh: first run here, importing the project (once)…"
+  godot --headless --path . --import >/dev/null 2>&1 || true
+fi
 
 # --- override.cfg: Movie Maker bakes the viewport size at launch ---
 [[ -e override.cfg ]] && die "override.cfg already exists (a render in progress, or a leftover?); remove it first"

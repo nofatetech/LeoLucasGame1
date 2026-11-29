@@ -1,7 +1,7 @@
 # EpisodeScript - the parsed form of an episode .md, fed to the Director.
 # Beats are a flat, ordered list (scenes are recorded per-beat for later structure).
 # Beat shapes (Dictionary):
-#   {type:"say",  speaker:<cast id>, text:String, emote:String, scene:String}
+#   {type:"say",  speaker:<cast id>, role:<alias as written>, text:String, emote:String, scene:String}
 #   {type:"wait", seconds:float}
 # Directives other than [wait] are parsed but not yet executed (M2/M3).
 class_name EpisodeScript
@@ -15,6 +15,7 @@ extends Resource
 @export var stage: String = "2d"      # "2d" (flat stage) | "3d" (sets/actors/cameras, docs/plan-3d.md)
 @export var set_id: String = ""       # 3D set: sets/<id>/set.tscn ("" = void set)
 @export var cast: Dictionary = {}     # alias -> cast id
+@export var captions: String = "names"  # caption prefix: names (character) | roles (script alias) | off
 @export var beats: Array = []
 
 ## Resolve a dialogue alias to a cast id. Falls back to the alias itself.

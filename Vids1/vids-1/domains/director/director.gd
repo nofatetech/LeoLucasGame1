@@ -114,7 +114,7 @@ func _play_say(beat: Dictionary, index: int) -> void:
 	var clip := _clip_for(c, beat)
 	if _stage3d:
 		_stage3d.on_say(beat.speaker, clip.dur, beat)   # staging (who looks at whom) + the cut
-	_set_subtitle(c.data.display_name, beat.text)
+	_set_subtitle(_caption_name(c, beat), beat.text)
 	EventBus.beat_started.emit(index, beat.text)
 	_duck_music(MUSIC_DUCK_DB, 0.12)
 	c.speak(clip.wav)
@@ -621,7 +621,24 @@ func _cmdline_value(flag: String) -> String:
 	var i := uargs.find(flag)
 	return uargs[i + 1] if i != -1 and i + 1 < uargs.size() else ""
 
+## Caption prefix per frontmatter `captions:` — names: the character's display name (default);
+## roles: the script's alias ("store_owner" -> "Store owner"), for one character playing
+## different named roles; off: no prefix.
+func _caption_name(c, beat: Dictionary) -> String:
+	match _script.captions:
+		"off": return ""
+		"roles":
+			var r := str(beat.get("role", "")).replace("_", " ").strip_edges()
+			if r != "":
+				return r.substr(0, 1).to_upper() + r.substr(1)
+	return c.data.display_name
+
 func _set_subtitle(speaker: String, text: String) -> void:
 	var label := get_node_or_null("%Subtitle") as Label
 	if label:
-		label.text = "%s:  %s" % [speaker, text] if text != "" else ""
+		if text == "":
+			label.text = ""
+		elif speaker == "":
+			label.text = text
+		else:
+			label.text = "%s:  %s" % [speaker, text]

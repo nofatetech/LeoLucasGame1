@@ -106,7 +106,7 @@ static func _dialogue_beat(line: String, colon: int, ep: EpisodeScript) -> Dicti
 			emote = rest.substr(1, close - 1).strip_edges()
 			rest = rest.substr(close + 1).strip_edges()
 	return {
-		"type": "say", "speaker": ep.resolve(alias),
+		"type": "say", "speaker": ep.resolve(alias), "role": alias,
 		"text": rest, "emote": emote, "lang": lang,
 		"directives": stripped.events,
 	}
@@ -298,6 +298,7 @@ static func _parse_front_line(raw: String, ep: EpisodeScript) -> void:
 		"stage": ep.stage = _unquote(val).to_lower()
 		"set": ep.set_id = _unquote(val)
 		"cast": ep.cast = _parse_inline_map(val)
+		"captions": ep.captions = _unquote(val).to_lower()
 
 static func _parse_inline_map(val: String) -> Dictionary:
 	var out := {}

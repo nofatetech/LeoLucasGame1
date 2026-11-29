@@ -227,6 +227,10 @@ Crew roles as layers (writer, casting, sets, blocking, coverage, editing, prep c
 - [x] **Set cues**: `[cue: <verb> <args>]` / `[viz: <args>]` reach the set's own
       `cue(verb, args)` (raw args), so a set (e.g. a data map) owns its directives. No cue()
       → warning + skip; 2D ignores. Verified on a test set, a plain set and 2D.
+- [x] **Caption names** (both stages): frontmatter `captions: names | roles | off`. `roles` uses the
+      script alias (`store_owner` → "Store owner:") so one character can play named roles;
+      `off` drops the prefix. `render.sh` now imports the project on a fresh clone/worktree
+      (without it a render never finished).
 - [ ] **Slice 4 — Previs tier + prep check**
 - [ ] **Slice 5 — Showcase sets** (cookie 2D vs 3D, interview, debate stage, …)
 - Realistic faces + lip sync: separate plan, later.
