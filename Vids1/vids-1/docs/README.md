@@ -242,7 +242,8 @@ Crew roles as layers (writer, casting, sets, blocking, coverage, editing, prep c
 - [x] **Movers** (props that drive): any `Props/` node can `[move: truck to dock_2 (slow|fast|4)]`,
       `[move: truck along road]` (a `Paths/` Path3D), `[place: truck at gate]`, and
       `[wait: arrive truck]`. It eases in/out, turns its nose to the road, spins `wheel*` child
-      nodes (axle = local X); `metadata/forward` fixes models that face -Z/±X. Camera
+      nodes (axle = local X); `metadata/forward` fixes models that face -Z/±X; `metadata/accel`
+      (m/s², default 1.6) sets how hard it speeds up and brakes (chase cars: 6–8). Camera
       `track`/`follow`/`pan` work on movers, plus `[camera: mount truck]` (car-mount). New set
       `loading_yard` (primitives; seed for the digital twin) and `episodes/loading_yard_demo.md`.
       Sets get `nav_cell_size` (outdoor sets bake fast at 0.1). `render.sh` re-imports when a

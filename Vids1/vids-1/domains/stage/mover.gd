@@ -7,18 +7,20 @@
 #   [wait: arrive truck]             hold the clock until it stops
 # It eases in and out (acceleration), turns its nose toward where it goes, and spins child
 # nodes named wheel* by the distance covered. Front = +Z, unless the prop has
-# `metadata/forward` = "-z" | "+x" | "-x". For the camera it looks like an actor:
+# `metadata/forward` = "-z" | "+x" | "-x". `metadata/accel` (m/s²) sets how hard it speeds up
+# and brakes (default 1.6, a loaded truck; a chase car wants 6–8). For the camera it looks like an actor:
 # global_position, global_basis (+Z = front), head_position(), is_walking().
 class_name Mover
 extends Node
 
-const ACCEL := 1.6             # m/s² to speed up and slow down
+const ACCEL := 1.6             # m/s² to speed up and slow down (default; metadata/accel overrides)
 const TURN_SPEED := 3.0        # nose easing toward the travel direction (1/s)
 const SPEEDS := {"slow": 1.2, "walk": 1.4, "normal": 3.0, "fast": 6.0, "run": 6.0}
 
 var prop: Node3D
 var _path := PackedVector3Array()
 var _speed := 3.0              # cruise speed (m/s)
+var _accel := ACCEL
 var _v := 0.0                  # current speed
 var _yaw_offset := 0.0         # prop yaw that makes its front face +Z
 var _yaw := 0.0                # front's yaw (world)
@@ -40,6 +42,7 @@ func setup(p: Node3D) -> void:
 		"+x": _yaw_offset = -PI * 0.5
 		"-x": _yaw_offset = PI * 0.5
 	_yaw = p.global_rotation.y - _yaw_offset
+	_accel = maxf(0.1, float(p.get_meta("accel", ACCEL)))
 	for w in p.find_children("wheel*", "Node3D", true, false):
 		_wheels.append(w)
 	var box := _bounds()
@@ -83,8 +86,8 @@ func _process(delta: float) -> void:
 		var flat := Vector3(_path[i].x, at.y, _path[i].z)
 		remaining += (flat - (at if i == 0 else Vector3(_path[i - 1].x, at.y, _path[i - 1].z))).length()
 	# Speed up to cruise, and slow down in time to stop on the last point.
-	var stop_speed := sqrt(2.0 * ACCEL * maxf(remaining, 0.0))
-	_v = minf(minf(_v + ACCEL * delta, _speed), maxf(stop_speed, 0.15))
+	var stop_speed := sqrt(2.0 * _accel * maxf(remaining, 0.0))
+	_v = minf(minf(_v + _accel * delta, _speed), maxf(stop_speed, 0.15))
 	var left := _v * delta
 	var moved := 0.0
 	while left > 0.0 and not _path.is_empty():
