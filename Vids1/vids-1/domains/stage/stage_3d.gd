@@ -411,7 +411,11 @@ func _actor_mark(a: Actor3D) -> String:
 func _load_set(set_id: String) -> StageSet:
 	var path := SETS_DIR.path_join(set_id).path_join("set.tscn")
 	if set_id != "" and ResourceLoader.exists(path):
-		var s := (load(path) as PackedScene).instantiate() as StageSet
+		var scene := load(path) as PackedScene
+		if scene == null:   # e.g. its fetched assets are missing (tools/fetch_assets.py)
+			Log.error("Set '%s' failed to load (missing files?); using the void set" % set_id, "Stage3D")
+			return _void_set()
+		var s := scene.instantiate() as StageSet
 		if s:
 			Log.info("Set: %s" % set_id, "Stage3D")
 			return s

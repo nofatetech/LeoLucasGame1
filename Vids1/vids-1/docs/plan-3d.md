@@ -327,7 +327,8 @@ existing episode where it can.
    realistic humans + lip sync (its own plan).
 
 ## Open questions
-- Sets in the repo vs a separate asset repo (size: photoscanned sets get big fast; Git LFS?).
+- ~~Sets in the repo vs a separate asset repo~~ Decided 2026-11-29: small assets committed,
+  big ones listed in `assets.json` and fetched by `tools/fetch_assets.py` (checksummed).
 - How much of the action-line text to parse into blocking vs requiring explicit verbs.
 - SDFGI (dynamic, any set) vs baked lightmaps (prettier, needs a bake step per set) for `final`.
 - Do 2D episodes gain the same blocking verbs (slide to a mark) now, or only when needed?

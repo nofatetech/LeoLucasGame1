@@ -34,8 +34,8 @@ func run(script: EpisodeScript, stage: String, set_id: String, language: String,
 		sheet.append("Data: " + str(d))
 	_check_cast(language)
 	if stage == "3d":
-		_load_set(set_id)
-		_check_3d()
+		if _load_set(set_id):
+			_check_3d()   # (a set that can't load would only add follow-on errors)
 	_check_media()
 	_estimate()
 	if _set:
@@ -101,24 +101,43 @@ func _aliases_of(id: String) -> String:
 
 # --- 3D: set, marks, props, cameras, clips ---
 
-func _load_set(set_id: String) -> void:
+## False when the set can't be checked (missing, or its fetched assets aren't there).
+func _load_set(set_id: String) -> bool:
 	if set_id == "":
 		warnings.append("Set: none given and none matches the scene heading; the grey void set is used")
-		return
+		return true
 	var path := "res://sets/%s/set.tscn" % set_id
 	if not ResourceLoader.exists(path):
 		errors.append("Set: no %s" % path)
-		return
+		return false
+	if not _check_fetched("res://sets/%s" % set_id):
+		return false   # loading the set would fail on its missing files
 	var node := (load(path) as PackedScene).instantiate()
 	_set = node as StageSet
 	if _set == null:
 		errors.append("Set: %s's root is not a StageSet" % path)
 		node.free()
-		return
+		return false
 	_set.visible = false
 	_host.add_child(_set)   # runs the set's _ready
 	sheet.append("Marks: %s" % ", ".join(_set.mark_ids()))
 	sheet.append("Setups: %s   Props: %s" % [", ".join(_set.setup_ids()), ", ".join(_names("Props"))])
+	return true
+
+## Big assets listed in <folder>/assets.json must be fetched (tools/fetch_assets.py).
+func _check_fetched(folder: String) -> bool:
+	var manifest := folder.path_join("assets.json")
+	if not FileAccess.file_exists(manifest):
+		return true
+	var m: Variant = JSON.parse_string(FileAccess.get_file_as_string(manifest))
+	var ok := true
+	for a in (m.get("assets", []) if m is Dictionary else []):
+		if not FileAccess.file_exists(folder.path_join("fetched").path_join(str(a.id)).path_join(".fetched")):
+			ok = false
+			var how := ("download %s from %s into ~/Downloads, then " % [a.file, a.manual]) if a.has("manual") else ""
+			errors.append("Assets: '%s' isn't fetched (%s): %srun tools/fetch_assets.py %s" % [a.id,
+				a.get("license", "?"), how, folder.trim_prefix("res://")])
+	return ok
 
 func _check_3d() -> void:
 	var used_marks := {}

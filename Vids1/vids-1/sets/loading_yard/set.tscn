@@ -1,6 +1,7 @@
-[gd_scene load_steps=30 format=3]
+[gd_scene load_steps=31 format=3]
 
 [ext_resource type="Script" path="res://domains/set/stage_set.gd" id="1"]
+[ext_resource type="Texture2D" path="res://sets/loading_yard/fetched/sky/kloofendal_48d_partly_cloudy_puresky_1k.hdr" id="2"]
 
 [sub_resource type="StandardMaterial3D" id="asphalt"]
 albedo_color = Color(0.18, 0.18, 0.19, 1)
@@ -98,10 +99,8 @@ top_radius = 0.5
 bottom_radius = 0.5
 height = 0.35
 
-[sub_resource type="ProceduralSkyMaterial" id="skymat"]
-sky_top_color = Color(0.32, 0.5, 0.78, 1)
-sky_horizon_color = Color(0.72, 0.78, 0.85, 1)
-ground_horizon_color = Color(0.6, 0.6, 0.6, 1)
+[sub_resource type="PanoramaSkyMaterial" id="skymat"]
+panorama = ExtResource("2")
 
 [sub_resource type="Sky" id="sky"]
 sky_material = SubResource("skymat")
@@ -110,12 +109,14 @@ sky_material = SubResource("skymat")
 background_mode = 2
 sky = SubResource("sky")
 ambient_light_source = 3
+ambient_light_sky_contribution = 0.8
 tonemap_mode = 4
 ssao_enabled = true
 glow_enabled = true
 fog_enabled = true
 fog_light_color = Color(0.7, 0.76, 0.85, 1)
 fog_density = 0.002
+fog_sky_affect = 0.15
 
 [sub_resource type="Curve3D" id="road_curve"]
 _data = {

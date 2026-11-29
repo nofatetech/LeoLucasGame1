@@ -12,3 +12,6 @@ override.cfg
 
 # Obsidian per-machine workspace state
 .obsidian/
+
+# Big third-party assets, fetched by tools/fetch_assets.py from each assets.json (not committed)
+fetched/

@@ -267,6 +267,13 @@ Crew roles as layers (writer, casting, sets, blocking, coverage, editing, prep c
       `episodes/yard_report_demo.md` + `data/yard_*`. render.sh marks CSVs `importer="keep"`.
       Known: the first render right after render.sh re-imports can differ very slightly from
       later ones; compare 2D on a second render.
+- [x] **Big assets by manifest** (not committed): a set/actor folder's `assets.json` lists each
+      asset (direct URL, Poly Haven `kind:id:res`, or a manual download such as Kenney/itch by
+      file name) with license, source and SHA-256. `tools/fetch_assets.py [folder]` fetches into
+      git-ignored `fetched/<id>/` (downloads cached in `~/.cache/vids1-assets`, manual files
+      picked up from `~/Downloads`), `--status` lists what's missing, `add …` records a new
+      asset. The prep check fails with the exact command when a set's assets aren't fetched.
+      Small assets (< ~20 MB a set) can stay committed. `loading_yard` now uses a Poly Haven sky.
 - Realistic faces + lip sync: separate plan, later.
 
 ### M8 — Story graph (multi-path stories)  ⬜  (research done; see progress log)

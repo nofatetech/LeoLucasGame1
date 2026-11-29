@@ -99,8 +99,9 @@ done < <(find . -path ./.godot -prune -o \( -name '*.csv' -o -name '*.tsv' \) -p
 # Same when a script was added or changed since the last import (a new class_name isn't known
 # until the class cache is rebuilt).
 cache=.godot/global_script_class_cache.cfg
-if [[ ! -f $cache ]] || [[ -n "$(find . -name '*.gd' -newer "$cache" -not -path './.godot/*' -print -quit)" ]]; then
-  echo "render.sh: importing the project (new or changed scripts)…"
+if [[ ! -f $cache ]] || [[ -n "$(find . -name '*.gd' -newer "$cache" -not -path './.godot/*' -print -quit)" ]] \
+   || [[ -n "$(find . -path '*/fetched/*' -newer "$cache" -not -name '*.import' -print -quit)" ]]; then
+  echo "render.sh: importing the project (new or changed scripts or fetched assets)…"
   godot --headless --path . --import >/dev/null 2>&1 || true
 fi
 

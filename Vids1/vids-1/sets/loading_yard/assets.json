@@ -1,0 +1,14 @@
+{
+  "assets": [
+    {
+      "id": "sky",
+      "license": "CC0",
+      "credit": "kloofendal_48d_partly_cloudy_puresky by Poly Haven",
+      "polyhaven": "hdri:kloofendal_48d_partly_cloudy_puresky:1k",
+      "source": "https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+      "files": {
+        "kloofendal_48d_partly_cloudy_puresky_1k.hdr": "fd94c84997b8a3c353b62c2125a9b44e19509956986a126e472684432a02d798"
+      }
+    }
+  ]
+}
