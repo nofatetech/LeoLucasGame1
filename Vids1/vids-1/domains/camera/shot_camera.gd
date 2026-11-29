@@ -11,8 +11,13 @@ const SENSOR_H := 24.0         # mm (full frame): lens focal length -> vertical 
 const FRAME_MARGIN := 0.45     # metres of air around the cast in the master
 const CAST_HEIGHT := 1.75      # what the master fits vertically (feet -> above head)
 const SINGLE_ANGLE := 0.85     # rad (~49°) a single sits off the line toward the camera side
-const EASE := {"master": 1.6, "two": 2.0}   # follow speed (1/s); others use EASE_DEFAULT
+const EASE := {"master": 1.6, "two": 2.0, "track": 2.5, "follow": 2.5, "pan": 2.5}   # follow speed (1/s)
 const EASE_DEFAULT := 3.0
+## Shots that follow their source exactly every frame (no easing): a set's own Camera3D
+## (animated by the set designer, who eases it there) and an actor's eyes.
+const EXACT := ["setup", "pov"]
+const POV_MM := 24.0           # first person: a wide, game-like view
+const TRACK_MM := 35.0
 
 ## Lens and framing per shot size. h: frame height (m), w: minimum frame width (m, wins on
 ## vertical video), eye: how far the frame centre sits below the eyes.
@@ -43,6 +48,10 @@ var _shake_amount := 0.0
 var _handheld := false
 var _t := 0.0
 var _attrs := CameraAttributesPractical.new()
+var _basis := Basis.IDENTITY   # exact shots (setup, pov) keep their source's full rotation
+var _pan_from := Vector3.ZERO  # a pan turns on the spot it started from
+var _hidden: Actor3D = null    # the POV actor (their own body is hidden)
+var _travel := Vector3.ZERO    # track/follow: the subject's walking direction, kept when they stop
 
 func setup(s: Stage3D, viewport: Vector2) -> void:
 	stage = s
@@ -55,12 +64,22 @@ func setup(s: Stage3D, viewport: Vector2) -> void:
 		if m.attributes is CameraAttributesPractical:
 			_attrs = m.attributes.duplicate()
 	attributes = _attrs
+	process_priority = 100   # after actors and set animation: frame where they are this frame
 	cut_to({"kind": "master"})
 
 ## Snap to a new shot (a cut). Lens, focus and move overrides end at a cut, unless `keep`
 ## (the cut to the speaker carries the moves written on that same line onto the new shot).
 func cut_to(s: Dictionary, keep := false) -> void:
 	shot = s
+	_pan_from = global_position
+	_travel = Vector3.ZERO
+	if _hidden:
+		_hidden.visible = true
+		_hidden = null
+	if s.get("kind") == "pov":
+		_hidden = stage.actor(str(s.get("subject", "")))
+		if _hidden:
+			_hidden.visible = false
 	if keep:
 		if not _move.is_empty():
 			_move.start = _t
@@ -75,6 +94,7 @@ func cut_to(s: Dictionary, keep := false) -> void:
 	_anchor = p.get("anchor", p.target)
 	_fov = p.fov
 	_focus_dist = p.focus
+	_basis = p.get("basis", Basis.IDENTITY)
 	_apply()
 
 ## A camera move on the current shot: push-in, pull-out, shake, handheld.
@@ -110,7 +130,8 @@ func _process(delta: float) -> void:
 		return
 	_t += delta
 	var p := _pose()
-	var k := clampf(delta * float(EASE.get(shot.kind, EASE_DEFAULT)), 0.0, 1.0)
+	var k := 1.0 if shot.kind in EXACT else clampf(delta * float(EASE.get(shot.kind, EASE_DEFAULT)), 0.0, 1.0)
+	_basis = p.get("basis", Basis.IDENTITY)
 	_pos = _pos.lerp(p.pos, k)
 	_target = _target.lerp(p.target, k)
 	_anchor = _anchor.lerp(p.get("anchor", p.target), k)
@@ -127,9 +148,12 @@ func _apply() -> void:
 		var f := lerpf(1.0, 0.72 if _move.kind == "in" else 1.35, u)
 		pos = _anchor + (pos - _anchor) * f
 		target = _anchor + (target - _anchor) * f
-	pos = _clamp_to_set(pos)
+	if shot.kind not in EXACT:
+		pos = _clamp_to_set(pos)
 	global_position = pos
-	if pos.distance_to(target) > 0.01:
+	if shot.kind in EXACT and _move.is_empty():
+		global_basis = _basis   # the source's own rotation, roll included
+	elif pos.distance_to(target) > 0.01:
 		look_at(target, Vector3.UP)
 	fov = _fov
 	# An insert is a pick-up shot of the prop alone: actors standing over it would block it.
@@ -149,7 +173,7 @@ func _apply() -> void:
 
 func _apply_dof() -> void:
 	var kind: String = shot.kind
-	var shallow: bool = kind in ["medium", "close", "ots", "insert"] or _focus_role != ""
+	var shallow: bool = kind in ["medium", "close", "ots", "insert", "follow"] or _focus_role != ""
 	_attrs.dof_blur_far_enabled = shallow
 	_attrs.dof_blur_near_enabled = kind == "ots"
 	if shallow:
@@ -197,7 +221,21 @@ func _pose() -> Dictionary:
 			var cam := stage.set_node.setup(str(shot.get("subject", "")))
 			if cam:
 				return {"pos": cam.global_position, "target": cam.global_position - cam.global_transform.basis.z,
-					"fov": _lens_or(cam.fov), "focus": 3.0}
+					"fov": _lens_or(cam.fov), "focus": 3.0, "basis": cam.global_basis.orthonormalized()}
+		"track":
+			if a:
+				return _track(a)
+		"follow":
+			if a:
+				return _follow(a)
+		"pan":
+			if a:
+				var chest := a.global_position + Vector3(0, a.head_position().y - a.global_position.y - 0.35, 0)
+				return {"pos": _pan_from, "target": chest, "fov": _lens_or(_fov),
+					"focus": _pan_from.distance_to(chest)}
+		"pov":
+			if a:
+				return _pov(a)
 	return _master()
 
 func _lens_or(default_fov: float) -> float:
@@ -278,6 +316,53 @@ func _single(a: Actor3D, b: Actor3D, size: Dictionary) -> Dictionary:
 		if first.is_empty():
 			first = pose
 	return first
+
+## Tracking shot: the camera travels beside the actor on the master's side, a little ahead,
+## framing them head to toe (35 mm) with room in the direction they walk.
+func _track(a: Actor3D) -> Dictionary:
+	var v := _lens_or(lens_fov(TRACK_MM))
+	var f := _travel_dir(a)
+	var side := f.rotated(Vector3.UP, PI * 0.5)
+	if side.dot(stage.master_position() - a.global_position) < 0.0:
+		side = -side
+	var dist := 1.05 / tan(deg_to_rad(v) * 0.5)
+	var target := a.global_position + Vector3(0, 0.95, 0) + f * 0.45
+	var pos := a.global_position + side * dist + f * 0.9 + Vector3(0, 1.3, 0)
+	return {"pos": pos, "target": target, "fov": v, "focus": dist}
+
+## Following shot: behind the actor and over their shoulder, looking where they go.
+func _follow(a: Actor3D) -> Dictionary:
+	var v := _lens_or(lens_fov(TRACK_MM))
+	var f := _travel_dir(a)
+	var side := f.rotated(Vector3.UP, PI * 0.5)
+	if side.dot(stage.master_position() - a.global_position) < 0.0:
+		side = -side
+	var eye_y := a.head_position().y
+	var pos := a.global_position - f * 2.2 + side * 0.45 + Vector3(0, eye_y + 0.15, 0)
+	var target := a.global_position + f * 2.5 + Vector3(0, eye_y - 0.25, 0)
+	return {"pos": pos, "target": target, "fov": v, "focus": 2.2}
+
+## First person: the camera is the actor's eyes (their head's turn and the walk's bob come
+## with it); their own body is hidden while it is up.
+func _pov(a: Actor3D) -> Dictionary:
+	var v := _lens_or(lens_fov(POV_MM))
+	var head := a.head_basis()
+	var b := head.rotated(head.y.normalized(), PI)   # the head looks along +Z, a camera along -Z
+	var eye := a.head_position()
+	return {"pos": eye, "target": eye - b.z * 3.0, "fov": v, "focus": 3.0, "basis": b.orthonormalized()}
+
+## Where the subject walks; once they stop (and turn to talk), the camera keeps the line
+## it was travelling on instead of swinging round with their body.
+func _travel_dir(a: Actor3D) -> Vector3:
+	if a.is_walking() or _travel == Vector3.ZERO:
+		_travel = _facing(a)
+	return _travel
+
+## The actor's floor facing (front = +Z).
+func _facing(a: Actor3D) -> Vector3:
+	var f := a.global_basis.z
+	f.y = 0
+	return f.normalized() if f.length() > 0.01 else Vector3.BACK
 
 ## Over `fg`'s shoulder (camera side) onto `a`'s face.
 func _ots(a: Actor3D, fg: Actor3D) -> Dictionary:

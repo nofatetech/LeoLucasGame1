@@ -71,6 +71,9 @@ func build(a: Actor3D) -> void:
 func head_position() -> Vector3:
 	return _head.global_transform * Vector3(0, 0.12, 0.05)
 
+func head_basis() -> Basis:
+	return _head.global_basis
+
 ## Play a library clip by alias or name (an [anim:] beat). Returns false if unknown.
 func play_custom(name: String) -> bool:
 	var clip := _resolve(ALIASES.get(name.to_lower(), name))

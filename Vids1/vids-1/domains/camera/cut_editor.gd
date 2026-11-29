@@ -7,6 +7,8 @@
 #   - on a long line, cut to the listener partway through (a reaction shot);
 #   - go back to the master when someone moves (walk, sit, stand) and stay on it while
 #     anyone is still walking when a line starts;
+#   - [camera: manual] turns these rules off: explicit shots then hold until the next one
+#     (a first-person or set-camera piece); [camera: auto] turns them back on.
 #   - an explicit [shot:] wins: written on a line, for that line; on its own line, until
 #     the next line starts. Then the rules take over again.
 # Time is the frame clock (fixed fps), so the same script always cuts the same way.
@@ -29,6 +31,7 @@ var _last_cut := -INF
 var _pending := []             # [{at, shot, why}] cuts scheduled on the frame clock
 var _lines := 0                # lines spoken in the current scene
 var _scene := "\u0000"
+var manual := false            # [camera: manual]: no automatic cuts at all
 var _lock := ""                # "" | "inline" (explicit shot on the line about to start)
                                #    | "line" (that line is playing) | "until-line"
 
@@ -37,6 +40,13 @@ func _process(delta: float) -> void:
 	while not _pending.is_empty() and _t >= float(_pending[0].at):
 		var p: Dictionary = _pending.pop_front()
 		_cut(p.shot, p.why, p.get("keep", false))
+
+## [camera: manual] / [camera: auto]. Back to auto, the rules resume on the next line.
+func set_manual(on: bool) -> void:
+	manual = on
+	_pending.clear()
+	if not on:
+		_lock = ""
 
 ## An explicit [shot:] / [camera: setup]: cut now. `inline` (written on a dialogue line):
 ## hold it for that line; else hold it (through moves too) until the next line starts.
@@ -50,9 +60,11 @@ func on_line(speaker: String, dur: float, emote: String, text: String, scene: St
 	if scene != _scene:
 		_scene = scene
 		_lines = 0
-		if _lock == "":
+		if _lock == "" and not manual:
 			_cut({"kind": "master"}, "new scene")
 	_lines += 1
+	if manual:
+		return
 	_pending.clear()
 	if _lock == "inline":
 		_lock = "line"
@@ -76,7 +88,7 @@ func on_line(speaker: String, dur: float, emote: String, text: String, scene: St
 
 ## Someone starts to move: back to the master, which follows the move.
 func on_move() -> void:
-	if _lock != "":
+	if _lock != "" or manual:
 		return
 	_pending.clear()
 	_schedule({"kind": "master"}, "movement")

@@ -94,7 +94,9 @@ func camera_event(ev: Dictionary) -> void:
 			editor.explicit({"kind": ev.kind, "subject": ev.get("subject", ""),
 				"other": ev.get("other", "")}, ev.get("inline", false))
 		"camera":
-			if ev.move == "setup":
+			if ev.move in ["manual", "auto"]:
+				editor.set_manual(ev.move == "manual")
+			elif ev.move == "setup":
 				editor.explicit({"kind": "setup", "subject": ev.get("name", "")}, ev.get("inline", false))
 			else:
 				camera.move(ev.move, float(ev.get("amount", 0.0)))

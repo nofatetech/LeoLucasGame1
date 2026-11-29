@@ -65,6 +65,10 @@ func _ready() -> void:
 func head_position() -> Vector3:
 	return body.head_position()
 
+## The head's world rotation (front = +Z): where the eyes point, for a first-person camera.
+func head_basis() -> Basis:
+	return body.head_basis()
+
 func look_at_point(p: Vector3) -> void:
 	_look_target = p
 	_has_look = true

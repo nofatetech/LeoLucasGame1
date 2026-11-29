@@ -231,6 +231,14 @@ Crew roles as layers (writer, casting, sets, blocking, coverage, editing, prep c
       script alias (`store_owner` → "Store owner:") so one character can play named roles;
       `off` drops the prefix. `render.sh` now imports the project on a fresh clone/worktree
       (without it a render never finished).
+- [x] **Camera moves**: `[camera: track leo]` (beside them, walking along; keeps its line
+      when they stop), `[camera: follow leo]` (behind, over the shoulder), `[camera: pan leo]`
+      (turns on the spot), `[camera: pov leo]` (through their eyes, body hidden),
+      `[camera: manual]` / `[camera: auto]` (switch the auto-editor off/on). Set `Setups/`
+      cameras are now followed exactly (position, rotation incl. roll, fov) so a set can
+      animate its own camera; the shot camera runs after actors and sets each frame.
+      Demo: `episodes/camera_moves_demo.md`. Verified: setup error 0.000000 over 143 frames;
+      screenplay cut list unchanged; 2D identical.
 - [ ] **Slice 4 — Previs tier + prep check**
 - [ ] **Slice 5 — Showcase sets** (cookie 2D vs 3D, interview, debate stage, …)
 - Realistic faces + lip sync: separate plan, later.

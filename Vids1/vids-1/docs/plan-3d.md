@@ -35,6 +35,11 @@ picked from the actor's state; the role keeps its own head (built in code), so r
 a body never changes who the character is. `[anim: <who> <clip>]` added. Not yet: a
 retarget for other skeletons (Kenney Blocky), per-role body models, finger or face rigs.
 
+**Camera moves shipped (2026-11-29):** track, follow, pan, pov (first person) as shots on a
+subject (`[camera: track leo]` = `[shot: track leo]`), `[camera: manual|auto]` for the
+auto-editor, and exact following of set `Setups/` cameras. Still open: crane, `[camera: cross]`,
+car-mount shots on props (comes with non-humanoid movers).
+
 **Decisions (2026-11-29):**
 - **80% useful, 20% beautiful.** Basics first: sets, marks, blocking, cameras, cuts, previs.
   Beauty (asset quality, lighting polish) comes from swapping assets, not from new code.

@@ -56,6 +56,9 @@ func build(a: Actor3D) -> void:
 func head_position() -> Vector3:
 	return _head.global_transform * Vector3(0, 0.12, 0.05)
 
+func head_basis() -> Basis:
+	return _head.global_basis
+
 ## Blend idle, walk cycle and sit pose into joint angles.
 func pose(a: Actor3D, delta: float) -> void:
 	var t := a._t

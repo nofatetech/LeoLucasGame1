@@ -235,7 +235,11 @@ const SHOT_KINDS := {
 	"medium": "medium", "single": "medium", "mcu": "medium",
 	"close": "close", "closeup": "close", "close-up": "close", "cu": "close",
 	"ots": "ots", "over": "ots", "insert": "insert", "cutaway": "insert", "setup": "setup",
+	"track": "track", "tracking": "track", "follow": "follow", "pan": "pan",
+	"pov": "pov", "first-person": "pov",
 }
+## Camera moves that are really shots on a subject ([camera: track leo] = [shot: track leo]).
+const SUBJECT_MOVES := ["track", "follow", "pan", "pov"]
 const SHOT_FILLER := ["over", "shoulder", "of", "shot", "with", "and", "from"]
 
 ## Camera directive -> event. Shapes:
@@ -243,6 +247,10 @@ const SHOT_FILLER := ["over", "shoulder", "of", "shot", "with", "and", "from"]
 ##   [shot: ots leo over lucas] (leo's face over lucas's shoulder) [shot: insert cookie_jar]
 ##   [shot: setup window] / [camera: setup window]   (a Camera3D in the set's Setups/)
 ##   [camera: push-in 1.5] [camera: pull-out 2] [camera: shake 0.3] [camera: handheld]
+##   [camera: track leo] (beside them, walking along) [camera: follow leo] (behind them)
+##   [camera: pan leo] (turn on the spot to keep them) [camera: pov leo] (through their eyes)
+##   [camera: manual] (the auto-editor stops cutting; shots hold until the next [shot:])
+##   [camera: auto] (the auto-editor cuts again)
 ##   [lens: 35] (mm, until the next cut)   [focus: leo] (focus pull, until the next cut)
 static func _camera(verb: String, args: String) -> Dictionary:
 	var words := []
@@ -260,6 +268,9 @@ static func _camera(verb: String, args: String) -> Dictionary:
 		"camera":
 			if words.is_empty():
 				return {}
+			if words[0] in SUBJECT_MOVES:
+				return {"type": "shot", "kind": words[0],
+					"subject": words[1] if words.size() > 1 else "", "other": ""}
 			var ev := {"type": "camera", "move": words[0], "amount": 0.0, "name": ""}
 			if words.size() > 1:
 				if words[1].is_valid_float():
