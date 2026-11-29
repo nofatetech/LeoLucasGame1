@@ -92,7 +92,8 @@ if [[ -z "${DISPLAY:-}" && -z "${WAYLAND_DISPLAY:-}" ]]; then
   command -v xvfb-run >/dev/null || die "no display: run in a desktop session, or install xvfb (xvfb-run)"
   runner=(xvfb-run -a)
 fi
-command -v godot >/dev/null || die "godot not on PATH"
+godot_bin="${GODOT_BIN:-godot}"   # the Studio dock passes the editor's own executable
+command -v "$godot_bin" >/dev/null || die "godot not on PATH (or set GODOT_BIN)"
 # A fresh clone or worktree has no .godot/ import cache: without it, class names don't resolve
 # and the episode never finishes (the render runs forever). Import first.
 # Data CSVs must be kept as files, not imported as translation tables (data-driven episodes).
@@ -105,7 +106,7 @@ cache=.godot/global_script_class_cache.cfg
 if [[ ! -f $cache ]] || [[ -n "$(find . -name '*.gd' -newer "$cache" -not -path './.godot/*' -print -quit)" ]] \
    || [[ -n "$(find . -path '*/fetched/*' -newer "$cache" -not -name '*.import' -print -quit)" ]]; then
   echo "render.sh: importing the project (new or changed scripts or fetched assets)…"
-  godot --headless --path . --import >/dev/null 2>&1 || true
+  "$godot_bin" --headless --path . --import >/dev/null 2>&1 || true
 fi
 
 # --- override.cfg: Movie Maker bakes the viewport size at launch ---
@@ -126,7 +127,7 @@ check_args=(--check --episode "res://$episode")
 [[ -n "$lang" ]] && check_args+=(--language "$lang")
 [[ -n "$force_stage" ]] && check_args+=(--stage "$force_stage")
 set +e
-check_out=$(godot --headless --path . res://scenes/main.tscn -- "${check_args[@]}" 2>&1)
+check_out=$("$godot_bin" --headless --path . res://scenes/main.tscn -- "${check_args[@]}" 2>&1)
 check_code=$?
 set -e
 grep -E "^(── Call sheet|Title:|Data:|Cast:|Marks|Setups:|Shots called|Lines:|WARN  |ERROR |Prep check:)|SCRIPT ERROR" <<<"$check_out" || true
@@ -147,7 +148,7 @@ user_args=(--render --episode "res://$episode")
 [[ -n "$tier" ]] && user_args+=(--tier "$tier")
 echo "render.sh: $episode → $out.mp4 (style: ${effective:-default}${resolution:+, ${resolution/ /×}}${renderer:+, stage 3d}${tier:+, previs})"
 rm -f "$out.avi"
-"${runner[@]}" godot --path . "${renderer[@]}" --fixed-fps 30 --write-movie "$out.avi" res://scenes/main.tscn \
+"${runner[@]}" "$godot_bin" --path . "${renderer[@]}" --fixed-fps 30 --write-movie "$out.avi" res://scenes/main.tscn \
   -- "${user_args[@]}" 2>&1 | grep -E "Director|Stage3D|Editor|Done recording|frames at|ERROR|WARNING" || true
 [[ -s "$out.avi" ]] || die "render produced no video ($out.avi missing or empty)"
 

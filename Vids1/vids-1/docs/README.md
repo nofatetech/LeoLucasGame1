@@ -43,7 +43,7 @@ Same model covers sound, animation, and camera. Full detail in the timeline spec
 ```
 vids-1/
   docs/                  ← you are here (README + plan-* + spec)
-  addons/vids_studio/    editor dock (browse/preview/render)
+  addons/vids_studio/    editor dock (browse, check, preview, draft, render via render.sh)
   domains/
     script/              md parser → EpisodeScript
     director/            beat playback, pacing, cast spawn, audio events
@@ -132,6 +132,12 @@ The risky part is export + audio sync. Hardcode a scene, prove it renders to a f
 	  `output/cow.avi` (it shells out to the same CLI we use by hand)
 - [x] Show/season `language` wired into the Director: the dock passes `--language` (resolved
 	  episode→season→show default); it sits below the `.md`'s own `language:` in the chain
+- [x] Dock runs `render.sh` (2026-11-29): **Check** (prep check → call sheet in a dialog),
+      **Draft** (`--tier previs`), **Render** / **Render all** (prep check first; a failure
+      shows render.sh's output and stops the queue). One render path for the CLI and the dock,
+      so the dock now also gets the 3D renderer, previs, MP4 + loudness. `render.sh` takes
+      `GODOT_BIN` (the dock passes the editor's executable). Verified by driving the dock's
+      real code paths from a script (check, draft, render; status saved) and loading the editor.
 - [ ] Remaining: inline param editing in the dock (use the Inspector on `show.tres` for now);
       in-editor click-through QA
 - **Note:** verified headlessly (load + render path); give the buttons a click in the editor.

@@ -1,10 +1,12 @@
-# Studio dock - browse a Show's seasons/episodes and Preview/Render them.
-# Pure tooling: it shells out to the SAME render CLI we use by hand (see docs/export.md),
-# so the panel adds no engine logic. UI is built in code to avoid a fragile .tscn.
+# Studio dock - browse a Show's seasons/episodes and Check, Preview, Draft or Render them.
+# Pure tooling: Check/Draft/Render run render.sh, the same CLI we use by hand, so the panel
+# gets the prep check, previs tier, 3D renderer, override.cfg, MP4 transcode and loudness
+# normalization without a second copy of any of it. UI is built in code (no fragile .tscn).
 @tool
 extends VBoxContainer
 
 const MAIN_SCENE := "res://scenes/main.tscn"
+const LOG := "res://output/.studio_render.log"   # render.sh's output for the running job
 
 var _tree: Tree
 var _status: Label
@@ -12,6 +14,8 @@ var _show: Show
 
 var _render_pid: int = -1
 var _render_target: EpisodeRef = null
+var _render_label := ""          # "Render" / "Draft"
+var _report: AcceptDialog         # call sheet / failure output
 var _queue: Array = []
 var _poll: Timer
 var _ffmpeg_checked := false
@@ -52,9 +56,23 @@ func _build_ui() -> void:
 	_add_button(actions, "New…", _on_new_from_template)
 	_add_button(actions, "Add media…", _on_add_media)
 	_add_button(actions, "Preview", _on_preview)
-	_add_button(actions, "Render", _on_render)
-	_add_button(actions, "Render all", _on_render_all)
-	_add_button(actions, "Open output", _on_open_output)
+	var actions2 := HBoxContainer.new()
+	add_child(actions2)
+	_add_button(actions2, "Check", _on_check)
+	_add_button(actions2, "Draft", _on_draft)
+	_add_button(actions2, "Render", _on_render)
+	_add_button(actions2, "Render all", _on_render_all)
+	_add_button(actions2, "Open output", _on_open_output)
+
+	_report = AcceptDialog.new()
+	_report.title = "Vids1"
+	_report.min_size = Vector2i(760, 460)
+	var text := TextEdit.new()
+	text.name = "Text"
+	text.editable = false
+	text.custom_minimum_size = Vector2(740, 400)
+	_report.add_child(text)
+	add_child(_report)
 
 	_status = Label.new()
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -107,6 +125,23 @@ func _on_render() -> void:
 	var ep := _selected_episode()
 	if ep:
 		_render_one(ep)
+
+## Draft: render.sh --tier previs (half size, grey-box 3D, shot + timecode slate).
+func _on_draft() -> void:
+	var ep := _selected_episode()
+	if ep:
+		_render_one(ep, ["--tier", "previs"], "Draft")
+
+## Check: the prep check alone (a second or two); shows the call sheet and any problems.
+func _on_check() -> void:
+	var ep := _selected_episode()
+	if ep == null:
+		return
+	var out: Array = []
+	var code := OS.execute("bash", ["-c", _render_cmd(ep, ["--check"]) + " 2>&1"], out, true)
+	var text := "\n".join(out).strip_edges()
+	_show_report("Check: %s" % ep.title, text)
+	_status.text = "Check %s: %s" % [ep.title, "OK" if code == 0 else "problems found (see the report)"]
 
 func _on_render_all() -> void:
 	if _show == null:
@@ -268,31 +303,19 @@ func _list_templates() -> Array:
 
 # --- render plumbing ---
 
-func _render_one(ep: EpisodeRef) -> void:
+func _render_one(ep: EpisodeRef, extra: Array = [], label := "Render") -> void:
 	if _render_pid != -1 and OS.is_process_running(_render_pid):
 		_status.text = "Render busy — wait for the current one"
 		return
-	var out_dir := ProjectSettings.globalize_path(_show.output_dir)
-	DirAccess.make_dir_recursive_absolute(out_dir)
-	var out := out_dir.path_join(ep.md_path.get_file().get_basename() + ".avi")
-	var style := _structural_style(ep)
-	_write_override(style)   # resolution is baked at launch via override.cfg
-	var args := ["--path", _project_dir()]
-	if ScriptParser.parse_file(ep.md_path).stage == "3d":
-		args += ["--rendering-method", "forward_plus"]   # real lighting for 3D sets
-	args += [
-		"--fixed-fps", str(_show.fps),
-		"--write-movie", out,
-		MAIN_SCENE,
-		"--", "--render", "--episode", ep.md_path,
-		"--language", _structural_language(ep), "--style", style]
-	_render_pid = OS.create_process(_godot_bin(), args)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://output"))
+	var log := ProjectSettings.globalize_path(LOG)
+	_render_pid = OS.create_process("bash", ["-c", _render_cmd(ep, extra) + " > '%s' 2>&1" % log])
 	if _render_pid <= 0:
-		_status.text = "Failed to launch render"
+		_status.text = "Failed to launch render.sh"
 		return
 	_render_target = ep
-	ep.last_output = out
-	_status.text = "Rendering '%s' → %s" % [ep.title, out.get_file()]
+	_render_label = label
+	_status.text = "%s '%s' (prep check, then render)…" % [label, ep.title]
 	_poll.start()
 
 func _check_render() -> void:
@@ -301,21 +324,47 @@ func _check_render() -> void:
 		return
 	if OS.is_process_running(_render_pid):
 		return
-	# finished
+	# finished: render.sh prints "render.sh: done → output/<name>.mp4" on success
 	_render_pid = -1
-	_clear_override()
+	var log := FileAccess.get_file_as_string(ProjectSettings.globalize_path(LOG))
+	var m := RegEx.create_from_string("render\\.sh: done → (\\S+)").search(log)
+	var done_msg := ""
 	if _render_target:
-		# Godot's MJPEG AVI plays poorly in many players; transcode to MP4 when ffmpeg exists.
-		_render_target.last_output = _maybe_transcode(_render_target.last_output)
-		_render_target.status = "rendered"
-		_save_show()
-		_status.text = "Done: %s" % _render_target.last_output.get_file()
+		if m:
+			_render_target.last_output = ProjectSettings.globalize_path("res://" + m.get_string(1))
+			if _render_label == "Render":
+				_render_target.status = "rendered"
+				_save_show()
+			done_msg = "%s done: %s" % [_render_label, m.get_string(1).get_file()]
+		else:
+			done_msg = "%s failed: %s" % [_render_label, _render_target.title]
+			_show_report("%s failed: %s" % [_render_label, _render_target.title], log.strip_edges())
+			_queue.clear()   # don't keep going after a failure (fix it first)
 		_render_target = null
 		_reload()
+		_status.text = done_msg   # (after _reload, which writes its own status)
 	if _queue.is_empty():
 		_poll.stop()
 	else:
 		_next_in_queue()
+
+## The render.sh command line for an episode (style/language from the show, as before).
+func _render_cmd(ep: EpisodeRef, extra: Array) -> String:
+	var args := [ep.md_path.trim_prefix("res://")]
+	var style := _structural_style(ep)
+	if style != "":
+		args.append(style)
+	var lang := _structural_language(ep)
+	if lang != "":
+		args += ["--lang", lang]
+	args += extra
+	var quoted := args.map(func(a): return "'" + str(a).replace("'", "'\\''") + "'")
+	return "cd '%s' && GODOT_BIN='%s' ./render.sh %s" % [_project_dir(), _godot_bin(), " ".join(quoted)]
+
+func _show_report(title: String, text: String) -> void:
+	_report.title = title
+	(_report.get_node("Text") as TextEdit).text = text
+	_report.popup_centered()
 
 func _next_in_queue() -> void:
 	if not _queue.is_empty():
@@ -335,45 +384,6 @@ func _structural_language(ep: EpisodeRef) -> String:
 # Render style: episode override else show default.
 func _structural_style(ep: EpisodeRef) -> String:
 	return ep.style if ep.style != "" else _show.style
-
-# Movie Maker bakes the project viewport size at launch, so a non-default resolution must
-# come from override.cfg (written before launch, removed when the render finishes).
-func _write_override(style_name: String) -> void:
-	var s := StyleLibrary.get_style(style_name)
-	if s == null or not s.has_resolution():
-		return
-	var f := FileAccess.open("res://override.cfg", FileAccess.WRITE)
-	if f:
-		f.store_string("[display]\n\nwindow/size/viewport_width=%d\nwindow/size/viewport_height=%d\n" % [
-			s.resolution.x, s.resolution.y])
-		f.close()
-
-func _clear_override() -> void:
-	var p := ProjectSettings.globalize_path("res://override.cfg")
-	if FileAccess.file_exists(p):
-		DirAccess.remove_absolute(p)
-
-# --- transcode ---
-
-# AVI(MJPEG) -> MP4(H.264) so the output plays in every player/browser.
-# No-op (returns the AVI) when ffmpeg isn't on PATH, so renders still succeed.
-func _maybe_transcode(avi_path: String) -> String:
-	if avi_path == "" or not FileAccess.file_exists(avi_path):
-		return avi_path
-	if avi_path.get_extension().to_lower() != "avi":
-		return avi_path
-	if not _ffmpeg_available():
-		return avi_path
-	var mp4 := avi_path.get_basename() + ".mp4"
-	var out: Array = []
-	var code := OS.execute("ffmpeg", [
-		"-y", "-i", avi_path,
-		"-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
-		mp4], out, true)
-	if code == 0 and FileAccess.file_exists(mp4):
-		DirAccess.remove_absolute(avi_path)  # keep just the playable one
-		return mp4
-	return avi_path  # leave the AVI if transcode failed
 
 func _ffmpeg_available() -> bool:
 	if not _ffmpeg_checked:
