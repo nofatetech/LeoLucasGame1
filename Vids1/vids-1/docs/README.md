@@ -247,8 +247,8 @@ Crew roles as layers (writer, casting, sets, blocking, coverage, editing, prep c
       `track`/`follow`/`pan` work on movers, plus `[camera: mount truck]` (car-mount). New set
       `loading_yard` (primitives; seed for the digital twin) and `episodes/loading_yard_demo.md`.
       Sets get `nav_cell_size` (outdoor sets bake fast at 0.1). `render.sh` re-imports when a
-      script changed. Note: a render right after other 3D renders can very rarely differ
-      slightly (~41 dB PSNR, every frame) from the same code; re-render to compare 2D.
+      script changed. Note: the first render right after an import can differ slightly
+      (~41 dB PSNR, every frame) from later ones; re-render to compare 2D.
 - [x] **Slice 4 — Previs tier + prep check**: `render.sh --check` (and automatically before
       every render; `--no-check` to override) is the script supervisor: a call sheet (cast,
       voices, set, marks, setups, props, shots called) and every missing name — cast, Piper
@@ -257,6 +257,16 @@ Crew roles as layers (writer, casting, sets, blocking, coverage, editing, prep c
       half output size; in 3D grey-box sets, no GI/fog/glow/SSAO/point shadows, and a slate
       (shot + timecode) burnt in. Kitchen screenplay: 26% → 77% of real time (~3× faster).
 - [ ] **Slice 5 — Showcase sets** (cookie 2D vs 3D, interview, debate stage, …)
+- [x] **Data-driven episodes** (both stages): frontmatter `data: { orders: orders.csv, kpi: kpi.json }`
+      (next to the episode, else `data/`) and `vars: { client: "Acme" }`; placeholders
+      `{{kpi.sales | money}}`, `{{orders.count}}`, `{{orders.sum:qty | comma}}`, `{{orders.1.id}}`;
+      blocks `{{#each orders where status=late sort qty desc limit 3}} … {{/each}}` and
+      `{{#if kpi.rate >= 0.9}} … {{else}} … {{/if}}`; filters int, round:N, comma, money, pct,
+      upper, lower, words. Expanded before parsing (`ScriptTemplate`), so blocking, moves and
+      shots can come from data too. Missing files / unknown names are prep-check errors. Demo:
+      `episodes/yard_report_demo.md` + `data/yard_*`. render.sh marks CSVs `importer="keep"`.
+      Known: the first render right after render.sh re-imports can differ very slightly from
+      later ones; compare 2D on a second render.
 - Realistic faces + lip sync: separate plan, later.
 
 ### M8 — Story graph (multi-path stories)  ⬜  (research done; see progress log)

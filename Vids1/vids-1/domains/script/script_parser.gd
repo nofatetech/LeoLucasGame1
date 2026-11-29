@@ -9,7 +9,37 @@ static func parse_file(path: String) -> EpisodeScript:
 	if not FileAccess.file_exists(path):
 		push_error("Episode not found: " + path)
 		return EpisodeScript.new()
-	return parse_text(FileAccess.get_file_as_string(path))
+	return parse_text(FileAccess.get_file_as_string(path), path.get_base_dir())
+
+## Data-driven episodes: fill {{…}} from the frontmatter's data:/vars: (ScriptTemplate).
+## Episodes without placeholders pass through untouched.
+static func _expand_data(text: String, base_dir: String, ep: EpisodeScript) -> String:
+	if not text.contains("{{"):
+		return text
+	var data := {}
+	var vars := {}
+	var lines := text.split("\n")
+	if lines.size() > 0 and lines[0].strip_edges() == "---":
+		var i := 1
+		while i < lines.size() and lines[i].strip_edges() != "---":
+			var line := lines[i].strip_edges()
+			if line.begins_with("data:"):
+				var val := line.substr(5).strip_edges()
+				if val.begins_with("{"):
+					data = _parse_inline_map(val)
+				elif val != "":   # data: orders.csv -> {{orders…}}
+					var file := _unquote(val)
+					data[file.get_file().get_basename()] = file
+			elif line.begins_with("vars:"):
+				vars = _parse_inline_map(line.substr(5))
+			i += 1
+	var t := ScriptTemplate.new()
+	var out := t.expand(text, data, vars, base_dir)
+	ep.data_errors = t.errors
+	ep.data_summary = t.summary
+	for e in t.errors:
+		push_warning(e)
+	return out
 
 ## Problems found while parsing (directives skipped, malformed verbs), for the prep check.
 static var problems: Array = []
@@ -18,9 +48,10 @@ static func _warn(msg: String) -> void:
 	push_warning(msg)
 	problems.append(msg)
 
-static func parse_text(text: String) -> EpisodeScript:
+static func parse_text(text: String, base_dir := "res://episodes") -> EpisodeScript:
 	problems = []
 	var ep := EpisodeScript.new()
+	text = _expand_data(text, base_dir, ep)
 	var lines := text.split("\n")
 	var i := 0
 

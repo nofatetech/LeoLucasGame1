@@ -26,8 +26,12 @@ func run(script: EpisodeScript, stage: String, set_id: String, language: String,
 	_host = host
 	for p in script.problems:
 		warnings.append("Script: " + str(p))
+	for e in script.data_errors:
+		errors.append(str(e))
 	sheet.append("Title: %s   Stage: %s%s" % [script.title, stage,
 		("   Set: " + (set_id if set_id != "" else "(void)")) if stage == "3d" else ""])
+	for d in script.data_summary:
+		sheet.append("Data: " + str(d))
 	_check_cast(language)
 	if stage == "3d":
 		_load_set(set_id)

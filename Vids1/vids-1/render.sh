@@ -92,6 +92,10 @@ fi
 command -v godot >/dev/null || die "godot not on PATH"
 # A fresh clone or worktree has no .godot/ import cache: without it, class names don't resolve
 # and the episode never finishes (the render runs forever). Import first.
+# Data CSVs must be kept as files, not imported as translation tables (data-driven episodes).
+while IFS= read -r csv; do
+  [[ -f "$csv.import" ]] || printf '[remap]\n\nimporter="keep"\n' > "$csv.import"
+done < <(find . -path ./.godot -prune -o \( -name '*.csv' -o -name '*.tsv' \) -print)
 # Same when a script was added or changed since the last import (a new class_name isn't known
 # until the class cache is rebuilt).
 cache=.godot/global_script_class_cache.cfg
@@ -121,7 +125,7 @@ set +e
 check_out=$(godot --headless --path . res://scenes/main.tscn -- "${check_args[@]}" 2>&1)
 check_code=$?
 set -e
-grep -E "^(── Call sheet|Title:|Cast:|Marks|Setups:|Shots called|Lines:|WARN  |ERROR |Prep check:)|SCRIPT ERROR" <<<"$check_out" || true
+grep -E "^(── Call sheet|Title:|Data:|Cast:|Marks|Setups:|Shots called|Lines:|WARN  |ERROR |Prep check:)|SCRIPT ERROR" <<<"$check_out" || true
 grep -q "^Prep check:" <<<"$check_out" || { echo "render.sh: the prep check did not finish (see above)"; check_code=1; }
 if [[ -n "$check_only" ]]; then exit "$check_code"; fi
 if [[ $check_code -ne 0 && -z "$no_check" ]]; then
