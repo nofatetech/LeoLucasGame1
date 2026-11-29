@@ -379,6 +379,10 @@ static func _parse_front_line(raw: String, ep: EpisodeScript) -> void:
 		"set": ep.set_id = _unquote(val)
 		"cast": ep.cast = _parse_inline_map(val)
 		"captions": ep.captions = _unquote(val).to_lower()
+		"voiceover":   # voiceover: narrator  /  voiceover: [narrator, host]
+			for v in val.trim_prefix("[").trim_suffix("]").split(","):
+				if v.strip_edges() != "":
+					ep.voiceover.append(_unquote(v.strip_edges()))
 
 static func _parse_inline_map(val: String) -> Dictionary:
 	var out := {}

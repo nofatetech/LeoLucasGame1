@@ -412,7 +412,7 @@ func _build_stage_3d(script: EpisodeScript) -> void:
 	var stage := get_parent().get_node_or_null("Stage") as CanvasLayer
 	if stage:
 		stage.visible = false
-	var ids := _speaker_ids(script)
+	var ids := _speaker_ids(script).filter(func(id): return not _is_voiceover(script, id))
 	var datas := {}
 	for id in ids:
 		datas[id] = _character_data(id)
@@ -421,7 +421,8 @@ func _build_stage_3d(script: EpisodeScript) -> void:
 	add_sibling(_stage3d, true)
 	var set_id := _resolve_set_id(script)
 	var opening := _opening_places(script)
-	_cast = _stage3d.build(set_id, ids, datas, _viewport_size(), opening)
+	_cast = _stage3d.build(set_id, ids, datas, _viewport_size(), opening).duplicate()   # (voice-overs join _cast, not the stage)
+	_add_voiceovers(script)
 	_layout_stage(_viewport_size(), _viewport_size().x / _viewport_size().y < 0.9, 0.0)
 	Log.info("Stage: 3d (set=%s, renderer=%s)" % [set_id if set_id else "void",
 		RenderingServer.get_current_rendering_method()], "Director")
@@ -511,6 +512,23 @@ func _opening_places(script: EpisodeScript) -> Dictionary:
 				out[pair[0]] = pair[1]
 	return out
 
+## Is this cast id a voice-over role (frontmatter `voiceover:` lists aliases or ids)?
+func _is_voiceover(script: EpisodeScript, id: String) -> bool:
+	for v in script.voiceover:
+		if script.resolve(str(v)) == id or str(v) == id:
+			return true
+	return false
+
+## Voice-over roles: heard (voice, captions), never placed on a stage.
+func _add_voiceovers(script: EpisodeScript) -> void:
+	for id in _speaker_ids(script):
+		if _is_voiceover(script, id):
+			var vo := VoiceOver.new()
+			vo.name = "VoiceOver_" + id
+			vo.data = _character_data(id)
+			add_child(vo)
+			_cast[id] = vo
+
 ## Speaking roles in first-line order.
 func _speaker_ids(script: EpisodeScript) -> Array:
 	var ids := []
@@ -554,8 +572,9 @@ func _build_cast(script: EpisodeScript) -> void:
 
 	var ids := []
 	for beat in script.beats:
-		if beat.get("type") == "say" and not ids.has(beat.speaker):
+		if beat.get("type") == "say" and not ids.has(beat.speaker) and not _is_voiceover(script, beat.speaker):
 			ids.append(beat.speaker)
+	_add_voiceovers(script)
 
 	# Target the cast at a fraction of frame height (taller fill for vertical), then derive scale.
 	var target_h := (0.36 if portrait else 0.31) * vp.y

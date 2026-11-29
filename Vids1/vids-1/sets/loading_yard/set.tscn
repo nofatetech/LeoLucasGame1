@@ -1,6 +1,7 @@
-[gd_scene load_steps=31 format=3]
+[gd_scene load_steps=42 format=3]
 
 [ext_resource type="Script" path="res://domains/set/stage_set.gd" id="1"]
+[ext_resource type="Script" path="res://sets/loading_yard/loading_yard.gd" id="3"]
 [ext_resource type="Texture2D" path="res://sets/loading_yard/fetched/sky/kloofendal_48d_partly_cloudy_puresky_1k.hdr" id="2"]
 
 [sub_resource type="StandardMaterial3D" id="asphalt"]
@@ -125,8 +126,51 @@ _data = {
 }
 point_count = 4
 
+[sub_resource type="StandardMaterial3D" id="fork_yellow"]
+albedo_color = Color(0.95, 0.72, 0.1, 1)
+roughness = 0.6
+
+[sub_resource type="StandardMaterial3D" id="steel"]
+albedo_color = Color(0.2, 0.2, 0.22, 1)
+roughness = 0.4
+metallic = 0.6
+
+[sub_resource type="BoxMesh" id="fl_body_m"]
+size = Vector3(1.0, 1.0, 1.6)
+
+[sub_resource type="BoxMesh" id="fl_roof_m"]
+size = Vector3(1.0, 0.06, 1.1)
+
+[sub_resource type="BoxMesh" id="fl_post_m"]
+size = Vector3(0.06, 1.2, 0.06)
+
+[sub_resource type="BoxMesh" id="fl_mast_m"]
+size = Vector3(0.08, 2.2, 0.08)
+
+[sub_resource type="BoxMesh" id="fl_fork_m"]
+size = Vector3(0.1, 0.05, 1.0)
+
+[sub_resource type="CylinderMesh" id="fl_wheel_m"]
+top_radius = 0.28
+bottom_radius = 0.28
+height = 0.22
+
+[sub_resource type="Curve3D" id="exit_curve"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, 3, 0, -3.2,  -1.5, 0, 0, 1.5, 0, 0, 7, 0, -4.6,  0, 0, -2, 0, 0, 2, 10.5, 0, -1,  0, 0, -2, 0, 0, 2, 10.5, 0, 8,  2, 0, 0, -2, 0, 0, 7, 0, 10.5,  0, 0, 0, 0, 0, 0, -22, 0, 10.5),
+"tilts": PackedFloat32Array(0, 0, 0, 0, 0, 0)
+}
+point_count = 6
+
+[sub_resource type="Curve3D" id="to_truck_curve"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, -1.4, 0, -4.4,  0, 0, -1.5, 0, 0, 1.5, -0.8, 0, 3.5,  -1.2, 0, 0, 1.2, 0, 0, 1.5, 0, 5.4,  0, 0, 0, 0, 0, 0, 3, 0, 2.6),
+"tilts": PackedFloat32Array(0, 0, 0, 0)
+}
+point_count = 4
+
 [node name="LoadingYard" type="Node3D"]
-script = ExtResource("1")
+script = ExtResource("3")
 start_marks = PackedStringArray("office", "yard")
 max_camera_distance = 30.0
 nav_cell_size = 0.1
@@ -283,13 +327,110 @@ rotation = Vector3(0, 0, 1.5708)
 mesh = SubResource("wheel_m")
 surface_material_override/0 = SubResource("tire")
 
+[node name="Hold" type="Node3D" parent="Props/truck"]
+position = Vector3(0, 1.1, -2.6)
+
 [node name="crate" type="Node3D" parent="Props"]
-position = Vector3(-6, 0, -5)
+position = Vector3(-6, 0, -5.5)
 
 [node name="Box" type="MeshInstance3D" parent="Props/crate"]
 position = Vector3(0, 0.45, 0)
 mesh = SubResource("crate_m")
 surface_material_override/0 = SubResource("crate")
+
+[node name="forklift" type="Node3D" parent="Props"]
+position = Vector3(-6, 0, -2)
+rotation = Vector3(0, 3.1416, 0)
+metadata/accel = 2.5
+
+[node name="Body" type="MeshInstance3D" parent="Props/forklift"]
+position = Vector3(0, 0.75, -0.3)
+mesh = SubResource("fl_body_m")
+surface_material_override/0 = SubResource("fork_yellow")
+
+[node name="Roof" type="MeshInstance3D" parent="Props/forklift"]
+position = Vector3(0, 2.1, -0.35)
+mesh = SubResource("fl_roof_m")
+surface_material_override/0 = SubResource("steel")
+
+[node name="Post0" type="MeshInstance3D" parent="Props/forklift"]
+position = Vector3(0.45, 1.5, 0.15)
+mesh = SubResource("fl_post_m")
+surface_material_override/0 = SubResource("steel")
+
+[node name="Post1" type="MeshInstance3D" parent="Props/forklift"]
+position = Vector3(-0.45, 1.5, 0.15)
+mesh = SubResource("fl_post_m")
+surface_material_override/0 = SubResource("steel")
+
+[node name="Post2" type="MeshInstance3D" parent="Props/forklift"]
+position = Vector3(0.45, 1.5, -0.85)
+mesh = SubResource("fl_post_m")
+surface_material_override/0 = SubResource("steel")
+
+[node name="Post3" type="MeshInstance3D" parent="Props/forklift"]
+position = Vector3(-0.45, 1.5, -0.85)
+mesh = SubResource("fl_post_m")
+surface_material_override/0 = SubResource("steel")
+
+[node name="Mast0" type="MeshInstance3D" parent="Props/forklift"]
+position = Vector3(0.3, 1.1, 0.55)
+mesh = SubResource("fl_mast_m")
+surface_material_override/0 = SubResource("steel")
+
+[node name="Fork0" type="MeshInstance3D" parent="Props/forklift"]
+position = Vector3(0.255, 0.12, 1.05)
+mesh = SubResource("fl_fork_m")
+surface_material_override/0 = SubResource("steel")
+
+[node name="Mast1" type="MeshInstance3D" parent="Props/forklift"]
+position = Vector3(-0.3, 1.1, 0.55)
+mesh = SubResource("fl_mast_m")
+surface_material_override/0 = SubResource("steel")
+
+[node name="Fork1" type="MeshInstance3D" parent="Props/forklift"]
+position = Vector3(-0.255, 0.12, 1.05)
+mesh = SubResource("fl_fork_m")
+surface_material_override/0 = SubResource("steel")
+
+[node name="wheel_fl" type="Node3D" parent="Props/forklift"]
+position = Vector3(0.5, 0.28, 0.25)
+
+[node name="Tire" type="MeshInstance3D" parent="Props/forklift/wheel_fl"]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, 0, 1.5708)
+mesh = SubResource("fl_wheel_m")
+surface_material_override/0 = SubResource("tire")
+
+[node name="wheel_fr" type="Node3D" parent="Props/forklift"]
+position = Vector3(-0.5, 0.28, 0.25)
+
+[node name="Tire" type="MeshInstance3D" parent="Props/forklift/wheel_fr"]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, 0, 1.5708)
+mesh = SubResource("fl_wheel_m")
+surface_material_override/0 = SubResource("tire")
+
+[node name="wheel_rl" type="Node3D" parent="Props/forklift"]
+position = Vector3(0.5, 0.28, -0.85)
+
+[node name="Tire" type="MeshInstance3D" parent="Props/forklift/wheel_rl"]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, 0, 1.5708)
+mesh = SubResource("fl_wheel_m")
+surface_material_override/0 = SubResource("tire")
+
+[node name="wheel_rr" type="Node3D" parent="Props/forklift"]
+position = Vector3(-0.5, 0.28, -0.85)
+
+[node name="Tire" type="MeshInstance3D" parent="Props/forklift/wheel_rr"]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, 0, 1.5708)
+mesh = SubResource("fl_wheel_m")
+surface_material_override/0 = SubResource("tire")
+
+[node name="Hold" type="Node3D" parent="Props/forklift"]
+position = Vector3(0, 0.15, 1.05)
 
 [node name="Marks" type="Node3D" parent="."]
 
@@ -314,10 +455,32 @@ position = Vector3(-5.5, 0, 1.5)
 [node name="bay" type="Marker3D" parent="Marks"]
 position = Vector3(0.8, 0, 2.2)
 
+[node name="pickup" type="Marker3D" parent="Marks"]
+position = Vector3(-6, 0, -4.4)
+
+[node name="scan" type="Marker3D" parent="Marks"]
+position = Vector3(-1.4, 0, -4.4)
+
+[node name="scanner" type="Marker3D" parent="Marks"]
+position = Vector3(0.9, 0, -3.4)
+
+[node name="fl_rest" type="Marker3D" parent="Marks"]
+position = Vector3(-2.5, 0, 6.5)
+
+[node name="fl_park" type="Marker3D" parent="Marks"]
+position = Vector3(-6, 0, -2)
+rotation = Vector3(0, 3.1416, 0)
+
 [node name="Paths" type="Node3D" parent="."]
 
 [node name="road" type="Path3D" parent="Paths"]
 curve = SubResource("road_curve")
+
+[node name="exit" type="Path3D" parent="Paths"]
+curve = SubResource("exit_curve")
+
+[node name="to_truck" type="Path3D" parent="Paths"]
+curve = SubResource("to_truck_curve")
 
 [node name="Setups" type="Node3D" parent="."]
 
@@ -331,4 +494,16 @@ far = 400.0
 position = Vector3(14.0, 13.0, 16.0)
 rotation = Vector3(-0.5351, 0.7532, 0)
 fov = 50.0
+far = 400.0
+
+[node name="dock_cam" type="Camera3D" parent="Setups"]
+position = Vector3(8.5, 2.4, 8.0)
+rotation = Vector3(-0.135, 0.6823, 0)
+fov = 45.0
+far = 400.0
+
+[node name="scan_cam" type="Camera3D" parent="Setups"]
+position = Vector3(-4.5, 1.8, 0.5)
+rotation = Vector3(-0.1376, -0.3948, 0)
+fov = 42.0
 far = 400.0

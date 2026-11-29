@@ -13,7 +13,8 @@
 #   {{#if kpi.sales > 1000}} … {{else}} … {{/if}}
 #
 # Filters: int, round:N, comma (1,234), money (1,234.50), pct (0.153 -> 15%), upper, lower,
-# words (dock_2 -> "dock 2", for ids that are spoken).
+# words (dock_2 -> "dock 2", for ids that are spoken), add:N, sub:N, mul:N, div:N (chain them:
+# {{kpi.shipped | add:1 | comma}}).
 # Block tags ({{#each}}, {{#if}}, {{else}}, {{/each}}, {{/if}}) sit on their own lines.
 # Unknown names and missing files are errors (the prep check stops the render), so a voice
 # never reads "{{typo}}" aloud.
@@ -303,6 +304,10 @@ static func _filter(v: Variant, f: String) -> Variant:
 		"comma": return _commas(x, -1)
 		"money": return _commas(x, 2)
 		"pct": return str(int(round(x * 100.0))) + "%"
+		"add": return x + float(arg)
+		"sub": return x - float(arg)
+		"mul": return x * float(arg)
+		"div": return x / float(arg) if float(arg) != 0.0 else x
 	return v
 
 ## 1234567.891 -> "1,234,567.89" (decimals: -1 = as few as needed, up to 2).

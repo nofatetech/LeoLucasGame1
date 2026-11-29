@@ -128,7 +128,8 @@ func _process(delta: float) -> void:
 ## The editor then picks the shot. `beat` is the say beat (emote, text, scene).
 func on_say(speaker: String, dur: float = 0.0, beat: Dictionary = {}) -> void:
 	var s: Actor3D = _actors.get(speaker)
-	if s == null:
+	if s == null:   # a voice-over: no one to look at; the editor only notes the scene and line
+		editor.on_voiceover(str(beat.get("scene", "")))
 		return
 	_focus = speaker
 	if speaker != _speaker:

@@ -1,0 +1,13 @@
+{
+  "id": 1042,
+  "customer": "Acme Foods",
+  "units": 120,
+  "due": "10:30",
+  "picked": "6:40",
+  "scanned": "6:52",
+  "loaded": "9:58",
+  "departed": "10:12",
+  "minutes_early": 18,
+  "dock": "dock_2",
+  "shipped_today": 37
+}

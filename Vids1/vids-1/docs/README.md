@@ -274,6 +274,14 @@ Crew roles as layers (writer, casting, sets, blocking, coverage, editing, prep c
       picked up from `~/Downloads`), `--status` lists what's missing, `add …` records a new
       asset. The prep check fails with the exact command when a set's assets aren't fetched.
       Small assets (< ~20 MB a set) can stay committed. `loading_yard` now uses a Poly Haven sky.
+- [x] **Showcase: order journey** (`episodes/order_journey.md`, ~55 s): one order's day told
+      from `data/order_1042.json` + `yard_kpi.json`: drone opening, forklift picks the crate
+      up, scan dialogue, truck arrives and docks, forklift loads it, truck leaves; counters
+      (shipped today, on time) update on screen. New: `voiceover: narrator` (a role heard, not
+      placed on stage; both stages), template math filters (add/sub/mul/div), and the
+      `loading_yard` set script (`[cue: counter Label=value]`, `[cue: carry forklift crate]`,
+      `[cue: drop crate]`), forklift prop, exit/to_truck paths, dock_cam/scan_cam setups.
+      Known: only two English Piper voices are installed, so the narrator shares one.
 - Realistic faces + lip sync: separate plan, later.
 
 ### M8 — Story graph (multi-path stories)  ⬜  (research done; see progress log)

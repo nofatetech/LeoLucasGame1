@@ -86,6 +86,14 @@ func on_line(speaker: String, dur: float, emote: String, text: String, scene: St
 		_pending.append({"at": maxf(at, _due() + MIN_HOLD),
 			"shot": _single(stage.role_of(listener), s, "", ""), "why": "reaction"})
 
+## A voice-over line: no cut (the picture stays on what it shows), but it counts as a line of
+## the scene, so the next on-screen speaker gets a single rather than the opening master.
+func on_voiceover(scene: String) -> void:
+	if scene != _scene:
+		_scene = scene
+		_lines = 0
+	_lines += 1
+
 ## Someone starts to move: back to the master, which follows the move.
 func on_move() -> void:
 	if _lock != "" or manual:
