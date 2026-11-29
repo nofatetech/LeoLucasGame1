@@ -19,6 +19,7 @@ const STRIDE := 0.62          # metres per full walk cycle (two steps)
 const TURN_SPEED := 6.0       # body yaw easing (1/s)
 const HEAD_SPEED := 4.0       # head turn easing (1/s)
 const SIT_TIME := 0.9         # seconds to sit down / stand up
+const LAYER := 2              # render layer of actor meshes (an insert shot can leave them out)
 
 var data: CharacterData
 
@@ -120,6 +121,19 @@ func stand_up(then: Callable = Callable()) -> void:
 ## True while walking, sitting down or standing up ([wait: arrive] waits on this).
 func is_busy() -> bool:
 	return not _path.is_empty() or absf(_sit - _sit_goal) > 0.001
+
+## Where the actor will stand once the current move ends (end of the walk, or the spot
+## a stand-up steps out to), so others can walk up to where they will be.
+func rest_position() -> Vector3:
+	if not _path.is_empty():
+		return _path[_path.size() - 1]
+	if _sit_goal == 0.0 and _sit > 0.001:
+		return _sit_from
+	return global_position
+
+## True while walking or running a path (not while sitting down or standing up).
+func is_walking() -> bool:
+	return not _path.is_empty()
 
 func speak(wav: AudioStreamWAV) -> void:
 	_wav = wav
@@ -290,6 +304,7 @@ func _mesh(parent: Node3D, mesh: Mesh, pos: Vector3, mat: Material, scl := Vecto
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.material_override = mat
+	mi.layers = LAYER
 	mi.position = pos
 	mi.scale = scl
 	parent.add_child(mi)

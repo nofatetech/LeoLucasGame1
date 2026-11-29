@@ -86,6 +86,7 @@ func run() -> void:
 			"grade": _apply_grade(str(beat.get("name", "")))   # mid-scene look override
 			"block": _block(beat)   # staging: a Point; the move runs alongside the clock
 			"arrive": await _wait_arrive(beat)   # hold the clock until a move finishes
+			"shot", "camera", "lens", "focus": _camera(beat)   # Points: cut / move now
 			"sfx", "ambience", "music", "media": _fire_event(beat)   # Points/Spans: never block the clock
 
 	_stop_all_spans()
@@ -106,10 +107,12 @@ func _play_say(beat: Dictionary, index: int) -> void:
 		return
 	# Directives attached to this line fire at its start (sfx offsets are relative to here).
 	for ev in beat.get("directives", []):
-		_fire_event(ev)
+		var e: Dictionary = ev.duplicate()
+		e["inline"] = true   # a [shot:] on a line holds for that line
+		_fire_event(e)
 	var clip := _clip_for(c, beat)
 	if _stage3d:
-		_stage3d.on_say(beat.speaker)   # staging: who looks at whom
+		_stage3d.on_say(beat.speaker, clip.dur, beat)   # staging (who looks at whom) + the cut
 	_set_subtitle(c.data.display_name, beat.text)
 	EventBus.beat_started.emit(index, beat.text)
 	_duck_music(MUSIC_DUCK_DB, 0.12)
@@ -283,6 +286,7 @@ func _fire_event(ev: Dictionary) -> void:
 		"music": _span("music", ev)
 		"media": _media(ev)
 		"block": _block(ev)
+		"shot", "camera", "lens", "focus": _camera(ev)
 
 ## Play a one-shot, optionally `offset` seconds later. Async, intentionally not awaited.
 func _schedule_sfx(name: String, offset: float) -> void:
@@ -444,6 +448,9 @@ func _resolved(ev: Dictionary) -> Dictionary:
 		out.actor = _script.resolve(str(out.actor))
 	if out.has("target"):
 		out.target = _script.resolve(str(out.target))
+	for k in ["subject", "other"]:
+		if out.has(k):
+			out[k] = _script.resolve(str(out[k]))
 	if out.has("pairs"):
 		for pair in out.pairs:
 			pair[0] = _script.resolve(str(pair[0]))
@@ -453,6 +460,12 @@ func _block(ev: Dictionary) -> void:
 	if _stage3d:
 		_stage3d.block(_resolved(ev))
 	# 2D stage: blocking is not staged yet (characters stay in their row).
+
+## Camera directive: the 3D stage's cinematographer/editor take it. The 2D stage has no
+## camera moves yet, so it ignores them (the script still renders).
+func _camera(ev: Dictionary) -> void:
+	if _stage3d:
+		_stage3d.camera_event(_resolved(ev))
 
 func _wait_arrive(ev: Dictionary) -> void:
 	if _stage3d == null:

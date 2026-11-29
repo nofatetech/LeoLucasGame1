@@ -143,6 +143,8 @@ static func _normalize(inner: String) -> Dictionary:
 		return _blocking(verb, args)
 	if verb == "wait" and args.begins_with("arrive"):   # [wait: arrive leo] / [wait: arrive]
 		return {"type": "arrive", "actor": args.substr(6).strip_edges()}
+	if verb in CAMERA_VERBS:
+		return _camera(verb, args)
 	var name := ""
 	var action := ""
 	var offset := 0.0
@@ -202,6 +204,53 @@ static func _blocking(verb: String, args: String) -> Dictionary:
 		return {}
 	return {"type": "block", "action": verb, "actor": words[0],
 		"target": words[words.size() - 1] if words.size() > 1 else ""}
+
+# --- camera (3D stage; docs/plan-3d.md §2, §5) ---
+
+const CAMERA_VERBS := ["shot", "camera", "lens", "focus"]
+const SHOT_KINDS := {
+	"master": "master", "wide": "master", "establishing": "master",
+	"two": "two", "two-shot": "two", "twoshot": "two",
+	"medium": "medium", "single": "medium", "mcu": "medium",
+	"close": "close", "closeup": "close", "close-up": "close", "cu": "close",
+	"ots": "ots", "over": "ots", "insert": "insert", "cutaway": "insert", "setup": "setup",
+}
+const SHOT_FILLER := ["over", "shoulder", "of", "shot", "with", "and", "from"]
+
+## Camera directive -> event. Shapes:
+##   [shot: wide] [shot: two] [shot: medium on leo] [shot: close on lucas]
+##   [shot: ots leo over lucas] (leo's face over lucas's shoulder) [shot: insert cookie_jar]
+##   [shot: setup window] / [camera: setup window]   (a Camera3D in the set's Setups/)
+##   [camera: push-in 1.5] [camera: pull-out 2] [camera: shake 0.3] [camera: handheld]
+##   [lens: 35] (mm, until the next cut)   [focus: leo] (focus pull, until the next cut)
+static func _camera(verb: String, args: String) -> Dictionary:
+	var words := []
+	for w in _words(args):
+		if not w in SHOT_FILLER:
+			words.append(w)
+	match verb:
+		"shot":
+			if words.is_empty() or not SHOT_KINDS.has(words[0]):
+				push_warning("Shot kind not supported, skipped: [shot: %s]" % args)
+				return {}
+			return {"type": "shot", "kind": SHOT_KINDS[words[0]],
+				"subject": words[1] if words.size() > 1 else "",
+				"other": words[2] if words.size() > 2 else ""}
+		"camera":
+			if words.is_empty():
+				return {}
+			var ev := {"type": "camera", "move": words[0], "amount": 0.0, "name": ""}
+			if words.size() > 1:
+				if words[1].is_valid_float():
+					ev.amount = float(words[1])
+				else:
+					ev.name = words[1]
+			return ev
+		"lens":
+			return {"type": "lens", "mm": float(args.to_lower().replace("mm", ""))}
+		"focus":
+			return {"type": "focus", "subject": words[0] if words.size() > 0 else ""}
+	return {}
 
 ## Lowercase words without commas or filler ("leo to the door" -> [leo, door]).
 static func _words(text: String) -> Array:

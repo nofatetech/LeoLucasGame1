@@ -13,6 +13,8 @@ extends Node3D
 ## How far the master may pull back from its subject before it leaves the set (metres).
 ## When the whole cast doesn't fit within this, the master frames the actor in focus.
 @export var max_camera_distance := 8.0
+## The volume the camera may stand in (inside the walls). Empty = anywhere.
+@export var camera_bounds := AABB()
 
 func mark(id: String) -> Marker3D:
 	return get_node_or_null("Marks/" + id) as Marker3D

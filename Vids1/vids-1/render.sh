@@ -94,7 +94,7 @@ user_args=(--render --episode "res://$episode")
 echo "render.sh: $episode → $out.mp4 (style: ${effective:-default}${resolution:+, ${resolution/ /×}}${renderer:+, stage 3d})"
 rm -f "$out.avi"
 "${runner[@]}" godot --path . "${renderer[@]}" --fixed-fps 30 --write-movie "$out.avi" res://scenes/main.tscn \
-  -- "${user_args[@]}" 2>&1 | grep -E "Director|Stage3D|Done recording|frames at|ERROR|WARNING" || true
+  -- "${user_args[@]}" 2>&1 | grep -E "Director|Stage3D|Editor|Done recording|frames at|ERROR|WARNING" || true
 [[ -s "$out.avi" ]] || die "render produced no video ($out.avi missing or empty)"
 
 # --- transcode ---

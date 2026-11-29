@@ -205,7 +205,18 @@ Crew roles as layers (writer, casting, sets, blocking, coverage, editing, prep c
       eased like an operator; when the cast won't fit within the set's `max_camera_distance`
       it frames the actor in focus (moving, else last speaker). Verified wide + vertical;
       2D `cookie` + `promo_vids1` frame-identical to `main`.
-- [ ] **Slice 3 — Cameras** (shots, lenses, setups, auto-coverage + cutting)
+- [x] **Slice 3 — Cameras + cutting**: a cinematographer (`ShotCamera`, `domains/camera/`)
+      frames any shot from where the actors are now: master, `two`, `medium`/`close` singles
+      (50/85 mm, look room, shallow depth of field), `ots` (over the listener's shoulder),
+      `insert <prop>` (actors left out of frame), `setup <name>` (a set camera). Singles keep
+      the 180° rule (master's side of the line) and try other angles near walls. An editor
+      (`CutEditor`) cuts by rule: open on the master; OTS on the speaker, then close as the
+      scene goes on (or at once on an intense line); hold ≥ 1.2 s; no cut for lines < 0.8 s;
+      reaction shot on lines > 3.5 s; master while anyone walks. Script overrides:
+      `[shot: …]` (on a line: that line; alone: until the next line), `[camera: push-in 1.2 |
+      pull-out | shake 0.3 | handheld | setup x]`, `[lens: 35]`, `[focus: leo]`. The render log
+      prints the cut list. Sets gain `camera_bounds`. Walking up to an actor now aims for where
+      they will be (e.g. after standing up). Verified wide + vertical; 2D unchanged.
 - [ ] **Slice 4 — Previs tier + prep check**
 - [ ] **Slice 5 — Showcase sets** (cookie 2D vs 3D, interview, debate stage, …)
 - Realistic faces + lip sync: separate plan, later.

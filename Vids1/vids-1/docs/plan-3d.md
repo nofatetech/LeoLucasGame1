@@ -20,6 +20,15 @@ master that follows the cast (eased), falling back to the actor in focus when th
 won't fit inside the set (`StageSet.max_camera_distance`). Marks with a rotation make an
 arriving actor face that way; marks without one face the conversation (cheat-out).
 
+**Slice 3 shipped (2026-11-29):** cameras + cutting (§5). `ShotCamera` (cinematographer)
+frames master, two, medium, close, OTS, insert and set setups from the live actor
+positions; `CutEditor` (editor) applies the cutting rules below and logs a cut list.
+Grammar as in §2: `[shot:]`, `[camera:]` (push-in, pull-out, shake, handheld, setup),
+`[lens:]`, `[focus:]`. An explicit `[shot:]` on a dialogue line holds for that line; on
+its own line it holds (through moves) until the next line starts. Not built yet: `track`,
+`pan`, `crane`, `[camera: cross]`, more than two people in one exchange (singles pick the
+other half of the last exchange, else the nearest actor). 2D ignores camera verbs for now.
+
 **Decisions (2026-11-29):**
 - **80% useful, 20% beautiful.** Basics first: sets, marks, blocking, cameras, cuts, previs.
   Beauty (asset quality, lighting polish) comes from swapping assets, not from new code.
@@ -251,6 +260,34 @@ existing episode where it can.
 6. **Presenter with a screen** (`episodes/slides_demo.md`, set `office_day`). A presenter at a
    desk with slides on a wall screen (reuses `[slide:]`). The product-explainer format clients ask for.
 
+**More showcases (brainstorm, 2026-11-29).** Each needs one new capability, noted in brackets.
+7. **Night car chase** (set `city_night`: Kenney City/Car kits or Quaternius cars, wet-road
+   HDRI). Two cars on spline lanes, intercut with drivers in close-ups. [vehicles: `Path3D`
+   lanes and `[drive: red_car along main_st fast]`; car-mount and `track` shots; engine and
+   doppler sound]
+8. **Digital twin of a company** (set `warehouse` or `office_floor`: Kenney Conveyor Kit,
+   KayKit, Quaternius). A narrator tours the floor while forklifts, conveyors and screens
+   move as the data says ("follow order #1042 from dock to truck"). Business uses:
+   onboarding, safety training, process explainers, monthly ops reviews made from real
+   numbers. [data-driven episodes: CSV/JSON → beats; screens showing live values; a
+   flythrough `tour` camera]
+9. **Kids: toy-box adventures** (KayKit / Kenney toy and furniture kits, bright `toy` style).
+   Kids write simple sentences ("the dino walks to the castle"), pick characters, and record
+   their own voices. [natural-language blocking from `>` action lines; build a set from a grid
+   or a list of named pieces; microphone voices]
+10. **Product demo** (any product model plus a studio HDRI): turntable, inserts on the
+    features, a presenter. [turntable / orbit move; `insert` on parts]
+
+**What these need underneath:**
+- **Rigged actors** (Quaternius Universal Animation Library, CC0, humanoid rig) to replace
+  the mannequins. This is the biggest jump in looks, and §4 already describes it.
+- **Assets at scale:** cities and vehicles are hundreds of MB, so decide on Git LFS or an
+  asset repo first (open question below). Also generate `CREDITS.md` from each set's
+  `LICENSE.txt` files.
+- **Sets from text:** an agent lays out kit pieces from "a kitchen at night".
+- **Previs tier** (Slice 4): heavier sets render at 7–20% of real time, so reviewing cuts
+  needs a fast mode.
+
 ---
 
 ## Build sequence
@@ -258,7 +295,7 @@ existing episode where it can.
 1. **Slice 1 — 3D stage skeleton.** `stage: 3d`, Forward+ launch flag, `Stage` interface,
    load a set, spawn two mannequins on marks, one fixed camera setup. `cookie.md` renders in 3D.
 2. **Slice 2 — Blocking.** Marks, nav walks, sit/stand/turn/look-at, `place`/`walk`/`[wait: arrive]`.
-3. **Slice 3 — Cameras.** `[shot:]`, `[camera:]`, lenses, setups; then auto-coverage + cutting.
+3. **Slice 3 — Cameras.** `[shot:]`, `[camera:]`, lenses, setups; then auto-coverage + cutting. ✅
 4. **Slice 4 — Previs tier + prep check.** Grey-box mode with burnt-in shot names; call sheet.
 5. **Slice 5 — Showcase sets** 1 → 2 → 3, then 4–6 as time allows. Final-tier lighting per set.
 6. **Later:** takes; director's viewport (look through a setup, drag marks and cameras,

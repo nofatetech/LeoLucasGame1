@@ -83,6 +83,7 @@ size = Vector3(2.5, 0.04, 0.72)
 script = ExtResource("1_set")
 start_marks = PackedStringArray("fridge", "table")
 max_camera_distance = 5.0
+camera_bounds = AABB(-2.35, 0.3, -1.85, 4.7, 2.3, 6.3)
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("env")
@@ -203,3 +204,8 @@ position = Vector3(2.0, 0, 0.9)
 position = Vector3(0.4, 1.6, 3.8)
 rotation = Vector3(-0.1378, 0.1157, 0)
 fov = 40.0
+
+[node name="high_corner" type="Camera3D" parent="Setups"]
+position = Vector3(2.3, 2.45, 2.6)
+rotation = Vector3(-0.365, 0.7363, 0)
+fov = 52.0

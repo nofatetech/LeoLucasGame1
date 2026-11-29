@@ -6,25 +6,21 @@ class_name Stage3D
 extends Node3D
 
 const SETS_DIR := "res://sets"
-const FRAME_MARGIN := 0.45      # metres of air around the cast in the master shot
-const CAST_HEIGHT := 1.75       # what the master must fit vertically (feet → above head)
 const WALK_SPEED := 1.25        # m/s, an unhurried indoor walk
 const RUN_SPEED := 3.2
 const TALK_DISTANCE := 0.95     # how close an actor stops when walking up to another actor
 const SEAT_APPROACH := 0.5      # stand this far to the seat's side before sitting
-const CAMERA_EASE := 1.6        # how quickly the master follows the cast (1/s)
 
 var set_node: StageSet
-var camera: Camera3D
+var camera: ShotCamera          # the cinematographer: frames whichever shot is up
+var editor: CutEditor           # the editor: decides when to cut and to what
 var _actors := {}               # role id -> Actor3D
 var _order := []                # role ids, first-speaker order
 var _nav_map: RID
 var _nav_region: RID
-var _viewport := Vector2(1280, 720)
-var _cam_fwd := Vector3.FORWARD
-var _cam_pos := Vector3.ZERO
-var _cam_target := Vector3.ZERO
 var _focus := ""                # role the master favours when the cast doesn't fit
+var _speaker := ""              # who is talking now, and who talked before them:
+var _prev_speaker := ""         # the pair a dialogue is between
 
 ## Build the stage. `roles`: role ids in first-speaker order; `datas`: role -> CharacterData;
 ## `places`: role -> mark for the opening positions (else the set's start_marks).
@@ -48,30 +44,84 @@ func build(set_id: String, roles: Array, datas: Dictionary, viewport: Vector2,
 	for a in _actors.values():
 		if not _is_seat(_actor_mark(a)):
 			a.face_now(_conversation_yaw(a))
-	camera = Camera3D.new()
+	camera = ShotCamera.new()
 	camera.name = "ShotCamera"
 	add_child(camera)
-	_setup_camera(viewport)
+	camera.setup(self, viewport)
 	camera.make_current()
+	editor = CutEditor.new()
+	editor.name = "CutEditor"
+	editor.cam = camera
+	editor.stage = self
+	add_child(editor)
 	get_viewport().msaa_3d = Viewport.MSAA_4X   # clean edges on furniture and actors
 	return _actors
 
-## A line starts: everyone else looks at the speaker; the speaker at the nearest listener.
-func on_say(speaker: String) -> void:
+## A line starts: everyone else looks at the speaker; the speaker at whom they talk to.
+## The editor then picks the shot. `beat` is the say beat (emote, text, scene).
+func on_say(speaker: String, dur: float = 0.0, beat: Dictionary = {}) -> void:
 	var s: Actor3D = _actors.get(speaker)
 	if s == null:
 		return
 	_focus = speaker
-	var nearest: Actor3D = null
+	if speaker != _speaker:
+		_prev_speaker = _speaker
+		_speaker = speaker
+	for a in _actors.values():
+		if a != s:
+			a.look_at_point(s.head_position())
+	var p := partner(s)
+	if p:
+		s.look_at_point(p.head_position())
+	editor.on_line(speaker, dur, str(beat.get("emote", "")), str(beat.get("text", "")),
+		str(beat.get("scene", "")))
+
+## A camera directive: {type: shot|camera|lens|focus, ...} (aliases already resolved).
+func camera_event(ev: Dictionary) -> void:
+	match ev.type:
+		"shot":
+			editor.explicit({"kind": ev.kind, "subject": ev.get("subject", ""),
+				"other": ev.get("other", "")}, ev.get("inline", false))
+		"camera":
+			if ev.move == "setup":
+				editor.explicit({"kind": "setup", "subject": ev.get("name", "")}, ev.get("inline", false))
+			else:
+				camera.move(ev.move, float(ev.get("amount", 0.0)))
+		"lens": camera.set_lens(float(ev.mm))
+		"focus": camera.set_focus(str(ev.get("subject", "")))
+
+# --- what the camera crew asks the stage ---
+
+func actor(role: String) -> Actor3D:
+	return _actors.get(role)
+
+func actors() -> Array:
+	return _actors.values()
+
+func role_of(a: Actor3D) -> String:
 	for id in _actors:
-		var a: Actor3D = _actors[id]
-		if a == s:
-			continue
-		a.look_at_point(s.head_position())
-		if nearest == null or a.global_position.distance_to(s.global_position) < nearest.global_position.distance_to(s.global_position):
-			nearest = a
-	if nearest:
-		s.look_at_point(nearest.head_position())
+		if _actors[id] == a:
+			return id
+	return ""
+
+func focus_role() -> String:
+	return _focus
+
+## Whom `a` is in a scene with: the other half of the current exchange, else the nearest.
+func partner(a: Actor3D) -> Actor3D:
+	var role := role_of(a)
+	if role == _speaker and _actors.has(_prev_speaker):
+		return _actors[_prev_speaker]
+	if role == _prev_speaker and _actors.has(_speaker):
+		return _actors[_speaker]
+	var nearest: Actor3D = null
+	for o in _actors.values():
+		if o != a and (nearest == null or o.global_position.distance_to(a.global_position) < nearest.global_position.distance_to(a.global_position)):
+			nearest = o
+	return nearest
+
+func master_position() -> Vector3:
+	return _master_position()
 
 ## A blocking event: {action, actor, target, pairs}. Actor/target are role ids or mark names.
 func block(ev: Dictionary) -> void:
@@ -90,6 +140,7 @@ func block(ev: Dictionary) -> void:
 		return
 	if action in ["walk", "run", "sit", "stand"]:
 		_focus = ev.actor   # the eye follows movement
+		editor.on_move()
 	var target: String = ev.get("target", "")
 	match action:
 		"walk", "run": _go(a, target, RUN_SPEED if action == "run" else WALK_SPEED)
@@ -98,6 +149,13 @@ func block(ev: Dictionary) -> void:
 		"turn": a.turn_to(_point_of(target, a))
 		"look": a.look_at_point(_look_point(target, a))
 		_: Log.warning("Blocking: unknown action '%s'" % action, "Stage3D")
+
+## The first actor walking, or "" (the editor holds the master while someone walks).
+func walking_role() -> String:
+	for id in _actors:
+		if _actors[id].is_walking():
+			return id
+	return ""
 
 ## Is this actor (or, with "", any actor) still moving?
 func is_busy(role: String = "") -> bool:
@@ -116,10 +174,11 @@ func _go(a: Actor3D, target: String, speed: float) -> void:
 	var mark := set_node.mark(target)
 	var goal: Vector3
 	var on_arrive: Callable
-	if other:   # walk up to another actor and face them
-		var d := a.global_position - other.global_position
+	if other:   # walk up to where the other actor will be, and face them
+		var there := other.rest_position()
+		var d := a.global_position - there
 		d.y = 0
-		goal = other.global_position + d.normalized() * TALK_DISTANCE
+		goal = there + d.normalized() * TALK_DISTANCE
 		on_arrive = func(): a.turn_to(other.global_position)
 	elif mark:
 		if _is_seat(target):
@@ -318,69 +377,3 @@ func _dir_yaw(yaw: float) -> Vector3:
 func _master_position() -> Vector3:
 	var m := set_node.setup("master")
 	return m.global_position if m else Vector3(0, 1.5, 6)
-
-# --- camera ---
-
-## The master: the set's `master` angle and lens, dollied in or out so the cast fits the
-## frame with a margin (wide, square and vertical alike). It follows the cast as they move,
-## eased like a camera operator, so a walk never leaves the frame.
-func _setup_camera(viewport: Vector2) -> void:
-	_viewport = viewport
-	var m := set_node.setup("master")
-	_cam_fwd = Vector3(0, -0.12, -1).normalized()
-	camera.fov = 40.0   # vertical fov (keep height)
-	if m:
-		_cam_fwd = -m.global_transform.basis.z
-		camera.fov = m.fov
-		camera.attributes = m.attributes
-		camera.near = m.near
-	var pose := _master_pose()
-	_cam_pos = pose[0]
-	_cam_target = pose[1]
-	camera.global_position = _cam_pos
-	camera.look_at(_cam_target, Vector3.UP)
-
-func _process(delta: float) -> void:
-	if camera == null:
-		return
-	var pose := _master_pose()
-	var k := clampf(delta * CAMERA_EASE, 0.0, 1.0)
-	_cam_pos = _cam_pos.lerp(pose[0], k)
-	_cam_target = _cam_target.lerp(pose[1], k)
-	camera.global_position = _cam_pos
-	camera.look_at(_cam_target, Vector3.UP)
-
-## [camera position, look target] that frames every actor where they stand now; if that
-## would leave the set, the actor in focus (moving, else last speaker) instead.
-func _master_pose() -> Array:
-	var pose := _pose_for(_actors.values())
-	var limit: float = set_node.max_camera_distance
-	if pose[2] > limit and _actors.has(_focus):
-		pose = _pose_for([_actors[_focus]])
-	if pose[2] > limit:
-		pose[0] = pose[1] - _cam_fwd * limit
-	return pose
-
-## [camera position, look target, distance] framing these actors.
-func _pose_for(actors: Array) -> Array:
-	var right := _cam_fwd.cross(Vector3.UP).normalized()
-	var lo := -1.0
-	var hi := 1.0
-	var centre := Vector3.ZERO
-	if not actors.is_empty():
-		lo = INF
-		hi = -INF
-		for a in actors:
-			var x: float = a.global_position.dot(right)
-			lo = minf(lo, x)
-			hi = maxf(hi, x)
-			centre += a.global_position
-		centre /= float(actors.size())
-	var half_w := (hi - lo) * 0.5 + FRAME_MARGIN
-	var half_h := CAST_HEIGHT * 0.5 + FRAME_MARGIN * 0.5
-	var vfov := deg_to_rad(camera.fov)
-	var hfov := 2.0 * atan(tan(vfov * 0.5) * _viewport.x / _viewport.y)
-	var dist := maxf(1.5, maxf(half_w / tan(hfov * 0.5), half_h / tan(vfov * 0.5)))
-	var target := centre + right * ((lo + hi) * 0.5 - centre.dot(right))
-	target.y = CAST_HEIGHT * 0.5
-	return [target - _cam_fwd * dist, target, dist]

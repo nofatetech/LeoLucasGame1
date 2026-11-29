@@ -14,12 +14,13 @@ cast: { leo: leo, lucas: lucas }
 [place: leo at door, lucas at chair]
 [walk: leo to counter]
 [wait: arrive leo]
-leo: (annoyed) The jar is empty.
+leo: (annoyed) The jar is empty. [shot: insert cookie_jar]
 [turn: leo to lucas]
 leo: You took the last cookie.
 lucas: (whisper) Prove it.
+[shot: setup high_corner]
 [block: lucas stands up]
 [block: leo walks to lucas]
 [wait: arrive leo]
-leo: It was the LAST one!
+leo: It was the LAST one! [camera: push-in 1.2]
 lucas: Then you should have been faster.
