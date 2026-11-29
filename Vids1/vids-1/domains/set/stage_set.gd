@@ -4,6 +4,9 @@
 #   Setups/  Camera3D  - named camera setups (`master`, ...). Coverage uses these first.
 #   Props/   Node3D    - things actors interact with or the camera can insert on (optional).
 # Anything else in the scene (geometry, lights, WorldEnvironment) is free-form.
+# A set can also take its own directives: give the root script (extending StageSet)
+#   func cue(verb: String, args: String) -> void
+# and the script's [cue: <verb> <args>] / [viz: <args>] beats reach it (args raw).
 # See docs/plan-3d.md §3.
 class_name StageSet
 extends Node3D

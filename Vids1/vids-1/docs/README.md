@@ -224,6 +224,9 @@ Crew roles as layers (writer, casting, sets, blocking, coverage, editing, prep c
       enter/idle/talk/exit), and `[anim: leo dance]` plays any of the 43 clips (aliases: dance,
       cheer, pickup, interact, punch, wave, kneel, …). `MannequinBody` (procedural) stays as the
       fallback (`render.sh --body mannequin`). Verified wide + vertical + mannequin; 2D unchanged.
+- [x] **Set cues**: `[cue: <verb> <args>]` / `[viz: <args>]` reach the set's own
+      `cue(verb, args)` (raw args), so a set (e.g. a data map) owns its directives. No cue()
+      → warning + skip; 2D ignores. Verified on a test set, a plain set and 2D.
 - [ ] **Slice 4 — Previs tier + prep check**
 - [ ] **Slice 5 — Showcase sets** (cookie 2D vs 3D, interview, debate stage, …)
 - Realistic faces + lip sync: separate plan, later.

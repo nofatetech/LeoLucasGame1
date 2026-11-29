@@ -87,6 +87,7 @@ func run() -> void:
 			"block": _block(beat)   # staging: a Point; the move runs alongside the clock
 			"arrive": await _wait_arrive(beat)   # hold the clock until a move finishes
 			"shot", "camera", "lens", "focus": _camera(beat)   # Points: cut / move now
+			"cue": _cue(beat)   # Point: the set handles it
 			"sfx", "ambience", "music", "media": _fire_event(beat)   # Points/Spans: never block the clock
 
 	_stop_all_spans()
@@ -291,6 +292,7 @@ func _fire_event(ev: Dictionary) -> void:
 		"media": _media(ev)
 		"block": _block(ev)
 		"shot", "camera", "lens", "focus": _camera(ev)
+		"cue": _cue(ev)
 
 ## Play a one-shot, optionally `offset` seconds later. Async, intentionally not awaited.
 func _schedule_sfx(name: String, offset: float) -> void:
@@ -470,6 +472,11 @@ func _block(ev: Dictionary) -> void:
 func _camera(ev: Dictionary) -> void:
 	if _stage3d:
 		_stage3d.camera_event(_resolved(ev))
+
+## Set cue ([cue: verb args] / [viz: …]): the 3D set's own directive. 2D has no set: ignored.
+func _cue(ev: Dictionary) -> void:
+	if _stage3d:
+		_stage3d.cue(str(ev.verb), str(ev.get("args", "")), bool(ev.get("inline", false)))
 
 func _wait_arrive(ev: Dictionary) -> void:
 	if _stage3d == null:

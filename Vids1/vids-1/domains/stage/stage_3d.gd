@@ -76,6 +76,17 @@ func on_say(speaker: String, dur: float = 0.0, beat: Dictionary = {}) -> void:
 	editor.on_line(speaker, dur, str(beat.get("emote", "")), str(beat.get("text", "")),
 		str(beat.get("scene", "")))
 
+## A set cue: hand it to the set's root script, `func cue(verb: String, args: String)`
+## (optionally a third `inline: bool`). Sets without one warn and skip, like unknown verbs.
+func cue(verb: String, args: String, inline := false) -> void:
+	if not set_node.has_method("cue"):
+		Log.warning("Set '%s' has no cue(); skipped [%s: %s]" % [set_node.name, verb, args], "Stage3D")
+		return
+	if set_node.get_method_argument_count("cue") >= 3:
+		set_node.call("cue", verb, args, inline)
+	else:
+		set_node.call("cue", verb, args)
+
 ## A camera directive: {type: shot|camera|lens|focus, ...} (aliases already resolved).
 func camera_event(ev: Dictionary) -> void:
 	match ev.type:

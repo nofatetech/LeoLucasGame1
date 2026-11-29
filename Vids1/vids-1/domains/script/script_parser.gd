@@ -145,6 +145,8 @@ static func _normalize(inner: String) -> Dictionary:
 		return {"type": "arrive", "actor": args.substr(6).strip_edges()}
 	if verb in CAMERA_VERBS:
 		return _camera(verb, args)
+	if verb == "cue" or verb in SET_CUE_VERBS:
+		return _cue(verb, args)
 	var name := ""
 	var action := ""
 	var offset := 0.0
@@ -205,6 +207,24 @@ static func _blocking(verb: String, args: String) -> Dictionary:
 		return {}
 	return {"type": "block", "action": verb, "actor": words[0],
 		"target": words[words.size() - 1] if words.size() > 1 else ""}
+
+# --- set cues (3D stage) ---
+
+## Verbs that are shorthand for [cue: <verb> <args>]: the set implements them, not core.
+const SET_CUE_VERBS := ["viz"]
+
+## [cue: <verb> <args>] / [viz: <args>] -> {type:"cue", verb, args}. `args` stays raw (case and
+## spacing kept): the set's own cue() parses it. Lets a set own its directives (a map
+## diorama's bars and rings) with no set-specific code in core.
+static func _cue(verb: String, args: String) -> Dictionary:
+	if verb == "cue":
+		var sp := args.find(" ")
+		verb = args if sp == -1 else args.substr(0, sp)
+		args = "" if sp == -1 else args.substr(sp + 1).strip_edges()
+	if verb == "":
+		push_warning("Cue needs a verb: [cue: <verb> <args>]")
+		return {}
+	return {"type": "cue", "verb": verb.to_lower(), "args": args}
 
 # --- camera (3D stage; docs/plan-3d.md §2, §5) ---
 

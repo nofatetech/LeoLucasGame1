@@ -110,6 +110,10 @@ lucas: (whisper) Prove it.
 - **Camera verbs:** `[shot: wide|medium|close|two|ots <a> <b>|insert <prop>]`,
   `[camera: setup <name>]`, `[camera: push-in|pull-out|pan|track <actor>|crane|handheld|shake]`,
   `[lens: 35]`, `[focus: leo]` (focus pull).
+- **Set cues:** `[cue: <verb> <args>]` (and `[viz: <args>]`, shorthand for `[cue: viz …]`)
+  goes to the current set's root script, `func cue(verb: String, args: String)`, with args
+  raw. A set owns its own directives (a map diorama's bars and rings); sets without
+  `cue()` warn and skip; 2D ignores cues.
 - **Timing:** a move started on a beat runs in parallel with dialogue. A line that must
   wait for a walk uses `[wait: arrive leo]` (the beat clock waits for the walk to finish).
 
