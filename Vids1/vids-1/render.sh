@@ -2,7 +2,7 @@
 # render.sh - render an episode to MP4 from the command line (same steps as the Studio dock).
 #
 #   ./render.sh <episode> [style] [--lang <code>] [--stage 2d|3d] [--body mannequin]
-#               [--tier previs] [--check | --no-check]
+#               [--tier previs] [--check | --no-check] [--lufs -16|off]
 #
 #   <episode>  name (cow), file (cow.md) or path (episodes/cow.md)
 #   [style]    wide | vertical | square | anaglyph | bw | crt | a universe style id.
@@ -20,6 +20,8 @@
 #              (cast, voices, marks, props, paths, setups, clips, sounds, slides); exit 1 on
 #              errors. It also runs before every render and stops it on errors.
 #   --no-check render even if the prep check finds errors.
+#   --lufs     loudness target for the final mix (EBU R128, two-pass): default -16 (web/social;
+#              YouTube plays at -14), or `off` to keep the raw mix.
 #
 # Output: output/<episode>[_<style>].mp4 (AVI kept only if ffmpeg is missing).
 # Needs a display: Movie Maker can't rasterize under --headless. On a box without one,
@@ -27,10 +29,10 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-usage() { sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-1}"; }
+usage() { sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-1}"; }
 die() { echo "render.sh: $*" >&2; exit 1; }
 
-episode="" style="" lang="" force_stage="" body="" tier="" check_only="" no_check=""
+episode="" style="" lang="" force_stage="" body="" tier="" check_only="" no_check="" lufs="-16"
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -h|--help) usage 0 ;;
@@ -43,6 +45,7 @@ while [[ $# -gt 0 ]]; do
             [[ "$tier" == final ]] && tier="" ;;
     --check) check_only=1; shift ;;
     --no-check) no_check=1; shift ;;
+    --lufs) [[ $# -ge 2 ]] || die "--lufs needs a number (e.g. -14) or off"; lufs="$2"; shift 2 ;;
     -*) die "unknown option $1" ;;
     *) if [[ -z "$episode" ]]; then episode="$1"; elif [[ -z "$style" ]]; then style="$1"
        else die "too many arguments"; fi; shift ;;
@@ -150,7 +153,18 @@ rm -f "$out.avi"
 
 # --- transcode ---
 if command -v ffmpeg >/dev/null; then
-  ffmpeg -loglevel error -y -i "$out.avi" -c:v libx264 -pix_fmt yuv420p -c:a aac -movflags +faststart "$out.mp4"
+  # Loudness: two-pass EBU R128 to $lufs LUFS (true peak -1.5 dB), linear, so every video
+  # plays at the same level whatever voices and music it has (web/social ~ -16; --lufs off).
+  af=()
+  if [[ "$lufs" != off ]]; then
+    m=$(ffmpeg -hide_banner -nostats -i "$out.avi" -map 0:a -af "loudnorm=I=$lufs:TP=-1.5:LRA=11:print_format=json" -f null - 2>&1 \
+        | sed -n '/^{/,/^}/p')
+    val() { sed -nE "s/.*\"$1\" : \"([^\"]+)\".*/\1/p" <<<"$m"; }
+    if [[ -n "$(val input_i)" && "$(val input_i)" != "-inf" ]]; then
+      af=(-af "loudnorm=I=$lufs:TP=-1.5:LRA=11:measured_I=$(val input_i):measured_TP=$(val input_tp):measured_LRA=$(val input_lra):measured_thresh=$(val input_thresh):offset=$(val target_offset):linear=true" -ar 48000)
+    fi
+  fi
+  ffmpeg -loglevel error -y -i "$out.avi" -c:v libx264 -pix_fmt yuv420p "${af[@]}" -c:a aac -b:a 160k -movflags +faststart "$out.mp4"
   rm -f "$out.avi"
   echo "render.sh: done → $out.mp4"
 else

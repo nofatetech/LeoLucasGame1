@@ -290,6 +290,11 @@ Crew roles as layers (writer, casting, sets, blocking, coverage, editing, prep c
       `en_US-hfc_*` are CC BY-NC-SA: fine for personal videos, not for client work. Safe English
       voices: ljspeech (f, PD), joe (m, CC0), norman/john (m, PD), alba (f, CC BY).
       `order_journey` now uses ljspeech/joe/norman.
+- [x] **Loudness**: render.sh normalizes every final mix to -16 LUFS (EBU R128, two-pass,
+      linear, true peak -1.5 dB; `--lufs -14` for YouTube level, `--lufs off` for the raw mix).
+      Piper already peak-normalizes each clip (voices sit within ~5 dB), so per-line leveling
+      was tried and dropped: the peak ceiling left it ~1 dB of room. Audio is now 48 kHz AAC
+      160k. 2D frames unchanged.
 - Realistic faces + lip sync: separate plan, later.
 
 ### M8 — Story graph (multi-path stories)  ⬜  (research done; see progress log)
