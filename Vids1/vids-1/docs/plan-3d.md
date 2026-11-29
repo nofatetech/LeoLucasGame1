@@ -14,6 +14,12 @@ cameras that cover a scene the way a film crew would. The goal is realism in two
 the role's colors, start marks + cheat-out, master framed for any aspect, look-at the speaker,
 screenplay sluglines and `>` action lines. 2D renders verified frame-identical to before.
 
+**Slice 2 shipped (2026-11-29):** blocking verbs (§2) incl. `[wait: arrive]`, navmesh walks,
+seat marks (`Marker3D` with `metadata/seat = true`; facing = the sitter's facing), and a
+master that follows the cast (eased), falling back to the actor in focus when the whole cast
+won't fit inside the set (`StageSet.max_camera_distance`). Marks with a rotation make an
+arriving actor face that way; marks without one face the conversation (cheat-out).
+
 **Decisions (2026-11-29):**
 - **80% useful, 20% beautiful.** Basics first: sets, marks, blocking, cameras, cuts, previs.
   Beauty (asset quality, lighting polish) comes from swapping assets, not from new code.

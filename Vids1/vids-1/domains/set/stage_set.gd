@@ -10,6 +10,9 @@ extends Node3D
 
 ## Marks the cast starts on, in first-speaker order (role 1 → first entry, ...).
 @export var start_marks: PackedStringArray = []
+## How far the master may pull back from its subject before it leaves the set (metres).
+## When the whole cast doesn't fit within this, the master frames the actor in focus.
+@export var max_camera_distance := 8.0
 
 func mark(id: String) -> Marker3D:
 	return get_node_or_null("Marks/" + id) as Marker3D

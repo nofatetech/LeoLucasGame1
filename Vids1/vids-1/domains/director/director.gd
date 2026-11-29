@@ -19,6 +19,7 @@ const AMBIENCE_DB := -16.0
 
 var _cast := {}   # cast id -> Character (2D) or Actor3D (3D); same speak/data contract
 var _stage3d: Stage3D   # set when the episode says `stage: 3d`
+var _script: EpisodeScript
 var _episode_language := ""
 var _fallback_language := ""   # show/season default, passed by the Studio dock via --language
 var _spans := {}   # "music"/"ambience" name -> AudioStreamPlayer (active spans)
@@ -53,6 +54,7 @@ func run() -> void:
 	if bg:
 		_default_bg = bg.color
 	var script := ScriptParser.parse_file(path)
+	_script = script
 	_episode_language = script.language
 	_episode_mood = script.mood
 	_episode_style = script.style
@@ -82,6 +84,8 @@ func run() -> void:
 			"say": await _play_say(beat, i)
 			"wait": await get_tree().create_timer(beat.seconds).timeout
 			"grade": _apply_grade(str(beat.get("name", "")))   # mid-scene look override
+			"block": _block(beat)   # staging: a Point; the move runs alongside the clock
+			"arrive": await _wait_arrive(beat)   # hold the clock until a move finishes
 			"sfx", "ambience", "music", "media": _fire_event(beat)   # Points/Spans: never block the clock
 
 	_stop_all_spans()
@@ -278,6 +282,7 @@ func _fire_event(ev: Dictionary) -> void:
 		"ambience": _span("ambience", ev)
 		"music": _span("music", ev)
 		"media": _media(ev)
+		"block": _block(ev)
 
 ## Play a one-shot, optionally `offset` seconds later. Async, intentionally not awaited.
 func _schedule_sfx(name: String, offset: float) -> void:
@@ -402,7 +407,8 @@ func _build_stage_3d(script: EpisodeScript) -> void:
 	_stage3d.name = "Stage3D"
 	add_sibling(_stage3d, true)
 	var set_id := _resolve_set_id(script)
-	_cast = _stage3d.build(set_id, ids, datas, _viewport_size())
+	var opening := _opening_places(script)
+	_cast = _stage3d.build(set_id, ids, datas, _viewport_size(), opening)
 	_layout_stage(_viewport_size(), _viewport_size().x / _viewport_size().y < 0.9, 0.0)
 	Log.info("Stage: 3d (set=%s, renderer=%s)" % [set_id if set_id else "void",
 		RenderingServer.get_current_rendering_method()], "Director")
@@ -430,6 +436,45 @@ func _resolve_set_id(script: EpisodeScript) -> String:
 		if id != "" and ResourceLoader.exists("res://sets/%s/set.tscn" % id):
 			return id
 	return ""
+
+## Blocking event with script aliases resolved to cast ids (marks pass through unchanged).
+func _resolved(ev: Dictionary) -> Dictionary:
+	var out := ev.duplicate(true)
+	if out.has("actor"):
+		out.actor = _script.resolve(str(out.actor))
+	if out.has("target"):
+		out.target = _script.resolve(str(out.target))
+	if out.has("pairs"):
+		for pair in out.pairs:
+			pair[0] = _script.resolve(str(pair[0]))
+	return out
+
+func _block(ev: Dictionary) -> void:
+	if _stage3d:
+		_stage3d.block(_resolved(ev))
+	# 2D stage: blocking is not staged yet (characters stay in their row).
+
+func _wait_arrive(ev: Dictionary) -> void:
+	if _stage3d == null:
+		return
+	var who := _script.resolve(str(ev.get("actor", ""))) if str(ev.get("actor", "")) != "" else ""
+	var limit := 600   # frames (20 s at 30 fps): never hang a render on a stuck move
+	while _stage3d.is_busy(who) and limit > 0:
+		await get_tree().process_frame
+		limit -= 1
+
+## Opening positions: `[place: …]` lines before the first spoken line or wait, applied when
+## the stage is built so the first frame already shows them.
+func _opening_places(script: EpisodeScript) -> Dictionary:
+	var out := {}
+	for beat in script.beats:
+		var t := str(beat.get("type"))
+		if t == "say" or t == "wait" or t == "arrive":
+			break
+		if t == "block" and beat.get("action") == "place":
+			for pair in _resolved(beat).pairs:
+				out[pair[0]] = pair[1]
+	return out
 
 ## Speaking roles in first-line order.
 func _speaker_ids(script: EpisodeScript) -> Array:

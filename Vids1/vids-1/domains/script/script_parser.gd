@@ -139,6 +139,10 @@ static func _normalize(inner: String) -> Dictionary:
 	if c != -1:
 		verb = inner.substr(0, c).strip_edges()
 		args = inner.substr(c + 1).strip_edges()
+	if verb in BLOCK_VERBS or verb == "block":
+		return _blocking(verb, args)
+	if verb == "wait" and args.begins_with("arrive"):   # [wait: arrive leo] / [wait: arrive]
+		return {"type": "arrive", "actor": args.substr(6).strip_edges()}
 	var name := ""
 	var action := ""
 	var offset := 0.0
@@ -160,6 +164,53 @@ static func _normalize(inner: String) -> Dictionary:
 		_:
 			push_warning("Directive not yet supported, skipped: [%s]" % verb)
 			return {}
+
+# --- blocking (3D stage; docs/plan-3d.md §2) ---
+
+const BLOCK_VERBS := ["place", "walk", "run", "sit", "stand", "turn", "look"]
+const FILLER := ["to", "at", "on", "down", "up", "towards", "toward", "the", "into", "in"]
+
+## Blocking directive -> {type:"block", action, actor, target} (actor/target are script
+## aliases or mark names; the Director resolves aliases). Accepted shapes:
+##   [walk: leo to door]  [walk: leo, door]  [run: leo to lucas]  [sit: lucas at chair]
+##   [sit: lucas]  [stand: lucas]  [turn: leo to lucas]  [look: leo at fridge]
+##   [place: leo at door, lucas at chair]           (opening positions, instant)
+##   [block: leo walks to door] / [block: lucas sits down]   (natural short form)
+static func _blocking(verb: String, args: String) -> Dictionary:
+	if verb == "place":
+		var pairs := []
+		for part in args.split(","):
+			var w := _words(part)
+			if w.size() >= 2:
+				pairs.append([w[0], w[w.size() - 1]])
+		return {"type": "block", "action": "place", "pairs": pairs}
+	var words := _words(args)
+	if verb == "block":
+		if words.size() < 2:
+			push_warning("Blocking needs '<who> <verb> [target]': [block: %s]" % args)
+			return {}
+		var v: String = words[1]
+		if v.ends_with("s") and v.substr(0, v.length() - 1) in BLOCK_VERBS:
+			v = v.substr(0, v.length() - 1)
+		if not v in BLOCK_VERBS:
+			push_warning("Blocking verb not yet supported, skipped: [block: %s]" % args)
+			return {}
+		verb = v
+		words.remove_at(1)
+	if words.is_empty():
+		push_warning("Blocking needs an actor: [%s]" % verb)
+		return {}
+	return {"type": "block", "action": verb, "actor": words[0],
+		"target": words[words.size() - 1] if words.size() > 1 else ""}
+
+## Lowercase words without commas or filler ("leo to the door" -> [leo, door]).
+static func _words(text: String) -> Array:
+	var out := []
+	for w in text.replace(",", " ").split(" ", false):
+		var lw := w.strip_edges().to_lower()
+		if lw != "" and not lw in FILLER:
+			out.append(lw)
+	return out
 
 static func _parse_front_line(raw: String, ep: EpisodeScript) -> void:
 	var line := raw.strip_edges()

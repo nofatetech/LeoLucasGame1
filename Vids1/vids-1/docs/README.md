@@ -197,7 +197,14 @@ Crew roles as layers (writer, casting, sets, blocking, coverage, editing, prep c
       master framed per aspect, listeners look at the speaker. Parser: `## INT./EXT.` sluglines,
       `> action` lines. Set `kitchen_night` from Poly Haven (CC0, `tools/polyhaven.py`).
       Verified: wide + vertical renders pass `inspect.sh`; 2D `cookie` frame-identical to `main`.
-- [ ] **Slice 2 — Blocking** (marks, nav walks, sit/stand/turn/look-at)
+- [x] **Slice 2 — Blocking**: `[place:]` (opening positions, applied before frame 1), `[walk:]`/`[run:]`
+      to a mark or an actor (navmesh baked from the set, so walks route around furniture),
+      `[sit:]`/`[stand:]` on seat marks (`metadata/seat`), `[turn:]`, `[look:]`, natural
+      `[block: leo walks to door]`, and `[wait: arrive leo]` (the clock waits for the move).
+      Mannequin gained hips/knees: walk cycle, sit pose. The master now **follows the cast**,
+      eased like an operator; when the cast won't fit within the set's `max_camera_distance`
+      it frames the actor in focus (moving, else last speaker). Verified wide + vertical;
+      2D `cookie` + `promo_vids1` frame-identical to `main`.
 - [ ] **Slice 3 — Cameras** (shots, lenses, setups, auto-coverage + cutting)
 - [ ] **Slice 4 — Previs tier + prep check**
 - [ ] **Slice 5 — Showcase sets** (cookie 2D vs 3D, interview, debate stage, …)

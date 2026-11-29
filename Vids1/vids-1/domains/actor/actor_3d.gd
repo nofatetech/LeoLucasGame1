@@ -3,31 +3,55 @@
 # stop_speaking(). The role (CharacterData) is separate from the body (this node), so a
 # role can be recast without touching the script. See docs/plan-3d.md §1 and §4.
 #
-# Body: a procedural mannequin built from the role's colors (no asset needed, CC0 by
-# construction). Later a rigged .glb on the standard humanoid skeleton replaces it.
-# Motion is deterministic: time comes from the accumulated (fixed, under Movie Maker) delta.
+# Body: a procedural mannequin (hips, knees, shoulders, neck) built from the role's colors;
+# no asset needed. Later a rigged .glb on the standard humanoid skeleton replaces it behind
+# the same methods (walk_path, sit_at, stand_up, turn_to, look_at_point).
+#
+# Motion is deterministic: everything advances from the frame delta, which Movie Maker fixes.
 class_name Actor3D
 extends Node3D
 
-const HEIGHT := 1.62          # metres, feet to crown
+const HIP_Y := 0.86           # hip joint height, standing
+const THIGH := 0.42
+const SHIN := 0.40
 const HEAD_Y := 1.47          # neck pivot height
-const TURN_SPEED := 4.0       # head turn easing (1/s)
+const STRIDE := 0.62          # metres per full walk cycle (two steps)
+const TURN_SPEED := 6.0       # body yaw easing (1/s)
+const HEAD_SPEED := 4.0       # head turn easing (1/s)
+const SIT_TIME := 0.9         # seconds to sit down / stand up
 
 var data: CharacterData
 
+# Speech
 var _wav: AudioStreamWAV
 var _speaking := false
-var _t := 0.0
 var _mouth_open := 0.0
+# Look (head)
 var _look_target := Vector3.ZERO
 var _has_look := false
+# Locomotion
+var _path := PackedVector3Array()
+var _speed := 1.2
+var _walked := 0.0            # distance along the current walk (drives the leg cycle)
+var _gait := 0.0              # 0 standing still .. 1 full stride (eased in/out)
+var _yaw_target := 0.0
+var _on_arrive: Callable
+# Sitting
+var _sit := 0.0               # 0 standing .. 1 seated (pose blend)
+var _sit_goal := 0.0
+var _sit_from := Vector3.ZERO
+var _sit_to := Vector3.ZERO
+var _seated := false
+var _t := 0.0
 
 var _voice: AudioStreamPlayer
+var _body: Node3D             # everything above the floor point; lowered when seated
 var _torso: Node3D
 var _head: Node3D
 var _mouth: MeshInstance3D
-var _arm_l: Node3D
-var _arm_r: Node3D
+var _arms := []               # [left, right] shoulder pivots
+var _thighs := []             # [left, right] hip pivots
+var _shins := []              # [left, right] knee pivots
 
 func _ready() -> void:
 	if data == null:
@@ -36,21 +60,66 @@ func _ready() -> void:
 	_voice.name = "Voice"
 	add_child(_voice)
 	_build_body()
+	_yaw_target = rotation.y
 
-## Point of interest for the head (eyes), in world space.
+# --- staging API (called by Stage3D) ---
+
+## Eye point, world space.
 func head_position() -> Vector3:
-	return global_transform * Vector3(0, HEAD_Y + 0.1, 0)
+	return _head.global_transform * Vector3(0, 0.12, 0.05)
 
-## Turn the head toward a world point (eased; body stays put).
 func look_at_point(p: Vector3) -> void:
 	_look_target = p
 	_has_look = true
 
-## Turn the whole body to face a world point on the floor plane (instant; used at placement).
-func face_point(p: Vector3) -> void:
-	var flat := Vector3(p.x, global_position.y, p.z)
-	if flat.distance_to(global_position) > 0.01:
-		look_at(flat, Vector3.UP, true)   # +Z is the mannequin's front
+## Turn the body to face a floor point (eased).
+func turn_to(p: Vector3) -> void:
+	var d := p - global_position
+	if Vector2(d.x, d.z).length() > 0.01:
+		_yaw_target = atan2(d.x, d.z)
+
+## Face instantly (placement).
+func face_now(yaw: float) -> void:
+	rotation.y = yaw
+	_yaw_target = yaw
+
+## Walk (or run) along a floor path; `on_arrive` runs once at the end.
+func walk_path(path: PackedVector3Array, speed: float, on_arrive: Callable = Callable()) -> void:
+	if _seated or _sit_goal > 0.0:
+		# Stand first, then go: real people don't slide off chairs.
+		stand_up(func(): walk_path(path, speed, on_arrive))
+		return
+	_path = path
+	_speed = speed
+	_on_arrive = on_arrive
+
+## Sit on a seat: slide from where the actor stands onto `seat` while the pose bends.
+func sit_at(seat: Vector3, yaw: float) -> void:
+	face_now(yaw)
+	_sit_from = global_position
+	_sit_to = seat
+	_sit_goal = 1.0
+
+## Seat instantly (placement on a seat mark). `exit` is where standing up steps to.
+func sit_now(seat: Vector3, yaw: float, exit: Vector3) -> void:
+	sit_at(seat, yaw)
+	_sit_from = exit
+	global_position = seat
+	_sit = 1.0
+	_seated = true
+
+## Stand up, stepping back to where the actor came from (or forward off the seat).
+func stand_up(then: Callable = Callable()) -> void:
+	if not _seated and _sit_goal == 0.0:
+		if then.is_valid():
+			then.call()
+		return
+	_sit_goal = 0.0
+	_on_arrive = then
+
+## True while walking, sitting down or standing up ([wait: arrive] waits on this).
+func is_busy() -> bool:
+	return not _path.is_empty() or absf(_sit - _sit_goal) > 0.001
 
 func speak(wav: AudioStreamWAV) -> void:
 	_wav = wav
@@ -62,31 +131,104 @@ func stop_speaking() -> void:
 	_speaking = false
 	_voice.stop()
 
+# --- per frame ---
+
 func _process(delta: float) -> void:
 	_t += delta
-	# Mouth from the clip's loudness, smoothed (same rule as the 2D Character).
+	_step_walk(delta)
+	_step_sit(delta)
+	rotation.y = lerp_angle(rotation.y, _yaw_target, clampf(delta * TURN_SPEED, 0.0, 1.0))
+	_step_mouth(delta)
+	_pose(delta)
+
+func _step_walk(delta: float) -> void:
+	var moving := not _path.is_empty()
+	_gait = move_toward(_gait, 1.0 if moving else 0.0, delta * 4.0)
+	if not moving:
+		return
+	var left := _speed * delta
+	while left > 0.0 and not _path.is_empty():
+		var goal := _path[0]
+		goal.y = global_position.y
+		var to := goal - global_position
+		var dist := to.length()
+		if dist <= left:
+			global_position = goal
+			left -= dist
+			_walked += dist
+			_path.remove_at(0)
+		else:
+			global_position += to / dist * left
+			_walked += left
+			left = 0.0
+			_yaw_target = atan2(to.x, to.z)
+	if _path.is_empty():
+		_arrived()
+
+func _step_sit(delta: float) -> void:
+	if absf(_sit - _sit_goal) <= 0.001:
+		return
+	_sit = move_toward(_sit, _sit_goal, delta / SIT_TIME)
+	var k := smoothstep(0.0, 1.0, _sit)
+	global_position = _sit_from.lerp(_sit_to, k)
+	if absf(_sit - _sit_goal) <= 0.001:
+		_seated = _sit_goal > 0.5
+		if not _seated:
+			_arrived()
+
+func _arrived() -> void:
+	var cb := _on_arrive
+	_on_arrive = Callable()
+	if cb.is_valid():
+		cb.call()
+
+func _step_mouth(delta: float) -> void:
 	var target := 0.0
 	if _speaking and _voice.playing and _wav != null:
 		target = clampf(ClipAmplitude.rms_at(_wav, _voice.get_playback_position(), 0.045) / 0.3, 0.0, 1.0)
 	_mouth_open = lerpf(_mouth_open, target, clampf(delta * 25.0, 0.0, 1.0))
 	_mouth.scale.y = lerpf(0.15, 1.0, _mouth_open)
 
-	# Idle: breathing + a slow weight shift. Talking adds small nods and arm beats.
+## Blend idle, walk cycle and sit pose into joint angles.
+func _pose(delta: float) -> void:
+	var ph := _phase()
+	var cyc := _walked / STRIDE * TAU
+	var g := _gait
+	var s := smoothstep(0.0, 1.0, _sit)
+	var talk := _mouth_open if _speaking else 0.0
+
+	for i in 2:
+		var side := -1.0 if i == 0 else 1.0
+		var swing := sin(cyc + (PI if i == 1 else 0.0))            # legs opposite
+		var thigh := swing * deg_to_rad(26.0) * g
+		var knee := maxf(0.0, -cos(cyc + (PI if i == 1 else 0.0))) * deg_to_rad(38.0) * g
+		_thighs[i].rotation.x = lerpf(-thigh, deg_to_rad(-88.0), s)
+		_shins[i].rotation.x = lerpf(knee, deg_to_rad(88.0), s)
+		var arm := -swing * deg_to_rad(20.0) * g + sin(_t * 0.9 + ph + i) * deg_to_rad(1.5)
+		if i == 1:
+			arm += deg_to_rad(-10.0) * talk
+		_arms[i].rotation.x = lerpf(arm, deg_to_rad(-25.0), s)
+		_arms[i].rotation.z = side * deg_to_rad(6.0)
+
+	# Hips drop to the seat; a step bobs the body; idle breathes and shifts weight.
+	var bob := absf(sin(cyc)) * 0.035 * g
+	_body.position.y = lerpf(bob, -(HIP_Y - 0.5), s)
+	_body.position.z = lerpf(0.0, -0.12, s)
 	var breathe := sin(_t * 1.6) * 0.012
 	_torso.scale = Vector3(1.0, 1.0 + breathe, 1.0 + breathe * 0.6)
-	rotation_degrees.z = sin(_t * 0.5 + _phase()) * 0.6
-	var talk := _mouth_open if _speaking else 0.0
-	_arm_r.rotation_degrees.x = -8.0 * talk + sin(_t * 0.9 + _phase()) * 1.5
-	_arm_l.rotation_degrees.x = sin(_t * 0.8 + _phase() + 1.0) * 1.5
+	_torso.rotation.x = lerpf(deg_to_rad(4.0) * g, deg_to_rad(-6.0), s)
+	_body.rotation.z = sin(_t * 0.5 + ph) * deg_to_rad(0.6) * (1.0 - g)
 
-	# Head: ease toward the look target (yaw + pitch, clamped like a real neck) + nods.
+	# Head: ease toward the look target (yaw + pitch clamped like a neck) + small nods.
 	var yaw := 0.0
 	var pitch := 0.0
 	if _has_look:
-		var local := (global_transform.affine_inverse() * _look_target) - Vector3(0, HEAD_Y + 0.1, 0)
+		var local := global_transform.affine_inverse() * _look_target - Vector3(0, HEAD_Y + 0.1 + _body.position.y, 0)
 		yaw = clampf(atan2(local.x, local.z), deg_to_rad(-70), deg_to_rad(70))
 		pitch = clampf(-atan2(local.y, Vector2(local.x, local.z).length()), deg_to_rad(-25), deg_to_rad(25))
-	var k := clampf(delta * TURN_SPEED, 0.0, 1.0)
+	if g > 0.5:   # walking: eyes on the path
+		yaw *= 0.3
+	var k := clampf(delta * HEAD_SPEED, 0.0, 1.0)
 	_head.rotation.y = lerp_angle(_head.rotation.y, yaw, k)
 	_head.rotation.x = lerp_angle(_head.rotation.x, pitch + talk * sin(_t * 7.0) * 0.06, k)
 
@@ -103,21 +245,27 @@ func _build_body() -> void:
 	var hair := _mat(data.hair_color, 0.9)
 	var dark := _mat(Color(0.08, 0.05, 0.05), 0.5)
 
-	for side in [-1.0, 1.0]:   # legs + shoes
-		_capsule(self, 0.075, 0.82, Vector3(side * 0.1, 0.42, 0), pants)
-		_box(self, Vector3(0.11, 0.07, 0.24), Vector3(side * 0.1, 0.035, 0.04), dark)
+	_body = Node3D.new()
+	add_child(_body)
+	for side in [-1.0, 1.0]:
+		var hip := _pivot(_body, Vector3(side * 0.1, HIP_Y, 0))
+		_capsule(hip, 0.078, THIGH + 0.08, Vector3(0, -THIGH * 0.5, 0), pants)
+		var knee := _pivot(hip, Vector3(0, -THIGH, 0))
+		_capsule(knee, 0.068, SHIN + 0.06, Vector3(0, -SHIN * 0.5, 0), pants)
+		_box(knee, Vector3(0.11, 0.07, 0.24), Vector3(0, -SHIN - 0.025, 0.045), dark)
+		_thighs.append(hip)
+		_shins.append(knee)
 
-	_torso = Node3D.new()
-	_torso.position = Vector3(0, 0.84, 0)
-	add_child(_torso)
+	_torso = _pivot(_body, Vector3(0, HIP_Y - 0.02, 0))
 	_capsule(_torso, 0.17, 0.62, Vector3(0, 0.3, 0), shirt, Vector3(1.0, 1.0, 0.62))
 
-	_arm_l = _arm(-1.0, shirt, skin)
-	_arm_r = _arm(1.0, shirt, skin)
+	for side in [-1.0, 1.0]:
+		var shoulder := _pivot(_body, Vector3(side * 0.22, 1.36, 0))
+		_capsule(shoulder, 0.05, 0.6, Vector3(0, -0.3, 0), shirt)
+		_sphere(shoulder, 0.05, Vector3(0, -0.64, 0.01), skin)
+		_arms.append(shoulder)
 
-	_head = Node3D.new()
-	_head.position = Vector3(0, HEAD_Y, 0)
-	add_child(_head)
+	_head = _pivot(_body, Vector3(0, HEAD_Y, 0))
 	_capsule(_head, 0.045, 0.12, Vector3(0, -0.02, 0), skin)                     # neck
 	_sphere(_head, 0.115, Vector3(0, 0.12, 0.01), skin, Vector3(0.92, 1.08, 1.0)) # head
 	if data.has_hair:
@@ -126,14 +274,11 @@ func _build_body() -> void:
 		_sphere(_head, 0.016, Vector3(side * 0.04, 0.14, 0.1), _mat(data.eye_color, 0.2))
 	_mouth = _box(_head, Vector3(0.05, 0.022, 0.02), Vector3(0, 0.07, 0.105), dark)
 
-func _arm(side: float, shirt: Material, skin: Material) -> Node3D:
-	var pivot := Node3D.new()   # shoulder
-	pivot.position = Vector3(side * 0.22, 1.36, 0)
-	pivot.rotation_degrees.z = side * 6.0
-	add_child(pivot)
-	_capsule(pivot, 0.05, 0.6, Vector3(0, -0.3, 0), shirt)
-	_sphere(pivot, 0.05, Vector3(0, -0.64, 0.01), skin)
-	return pivot
+func _pivot(parent: Node3D, pos: Vector3) -> Node3D:
+	var n := Node3D.new()
+	n.position = pos
+	parent.add_child(n)
+	return n
 
 func _mat(c: Color, rough: float) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()

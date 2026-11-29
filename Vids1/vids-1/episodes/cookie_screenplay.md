@@ -9,9 +9,17 @@ cast: { leo: leo, lucas: lucas }
 
 ## INT. KITCHEN — NIGHT {mood: tense}
 
-> Leo stands by the fridge. Lucas waits by the table, too calm.
+> Lucas sits at the head of the table, too calm. Leo comes in from the door.
 
+[place: leo at door, lucas at chair]
+[walk: leo to counter]
+[wait: arrive leo]
+leo: (annoyed) The jar is empty.
+[turn: leo to lucas]
 leo: You took the last cookie.
 lucas: (whisper) Prove it.
-[wait: 0.6]
+[block: lucas stands up]
+[block: leo walks to lucas]
+[wait: arrive leo]
 leo: It was the LAST one!
+lucas: Then you should have been faster.
