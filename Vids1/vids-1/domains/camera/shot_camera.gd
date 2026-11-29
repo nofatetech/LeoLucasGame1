@@ -130,7 +130,7 @@ func _process(delta: float) -> void:
 		return
 	_t += delta
 	var p := _pose()
-	var k := 1.0 if shot.kind in EXACT else clampf(delta * float(EASE.get(shot.kind, EASE_DEFAULT)), 0.0, 1.0)
+	var k := 1.0 if shot.kind in EXACT or shot.kind == "mount" else clampf(delta * float(EASE.get(shot.kind, EASE_DEFAULT)), 0.0, 1.0)
 	_basis = p.get("basis", Basis.IDENTITY)
 	_pos = _pos.lerp(p.pos, k)
 	_target = _target.lerp(p.target, k)
@@ -173,7 +173,7 @@ func _apply() -> void:
 
 func _apply_dof() -> void:
 	var kind: String = shot.kind
-	var shallow: bool = kind in ["medium", "close", "ots", "insert", "follow"] or _focus_role != ""
+	var shallow: bool = kind in ["medium", "close", "ots", "insert", "follow", "mount"] or _focus_role != ""
 	_attrs.dof_blur_far_enabled = shallow
 	_attrs.dof_blur_near_enabled = kind == "ots"
 	if shallow:
@@ -193,6 +193,17 @@ func _pose() -> Dictionary:
 	var kind: String = shot.get("kind", "master")
 	var a: Actor3D = stage.actor(str(shot.get("subject", "")))
 	var b: Actor3D = stage.actor(str(shot.get("other", "")))
+	if kind in ["track", "follow", "pan", "mount"]:   # these also work on movers (vehicles, boxes)
+		var sub = stage.subject(str(shot.get("subject", "")))
+		if sub:
+			match kind:
+				"track": return _track(sub)
+				"follow": return _follow(sub)
+				"mount": return _mount(sub)
+				"pan":
+					var chest: Vector3 = sub.head_position() - Vector3(0, 0.35, 0)
+					return {"pos": _pan_from, "target": chest, "fov": _lens_or(_fov),
+						"focus": _pan_from.distance_to(chest)}
 	match kind:
 		"medium", "close":
 			if a:
@@ -222,17 +233,6 @@ func _pose() -> Dictionary:
 			if cam:
 				return {"pos": cam.global_position, "target": cam.global_position - cam.global_transform.basis.z,
 					"fov": _lens_or(cam.fov), "focus": 3.0, "basis": cam.global_basis.orthonormalized()}
-		"track":
-			if a:
-				return _track(a)
-		"follow":
-			if a:
-				return _follow(a)
-		"pan":
-			if a:
-				var chest := a.global_position + Vector3(0, a.head_position().y - a.global_position.y - 0.35, 0)
-				return {"pos": _pan_from, "target": chest, "fov": _lens_or(_fov),
-					"focus": _pan_from.distance_to(chest)}
 		"pov":
 			if a:
 				return _pov(a)
@@ -319,28 +319,55 @@ func _single(a: Actor3D, b: Actor3D, size: Dictionary) -> Dictionary:
 
 ## Tracking shot: the camera travels beside the actor on the master's side, a little ahead,
 ## framing them head to toe (35 mm) with room in the direction they walk.
-func _track(a: Actor3D) -> Dictionary:
+func _track(a) -> Dictionary:
 	var v := _lens_or(lens_fov(TRACK_MM))
 	var f := _travel_dir(a)
 	var side := f.rotated(Vector3.UP, PI * 0.5)
 	if side.dot(stage.master_position() - a.global_position) < 0.0:
 		side = -side
-	var dist := 1.05 / tan(deg_to_rad(v) * 0.5)
-	var target := a.global_position + Vector3(0, 0.95, 0) + f * 0.45
-	var pos := a.global_position + side * dist + f * 0.9 + Vector3(0, 1.3, 0)
+	var half := _half_size(a)   # half the framing height: ~1 m for a person, more for a truck
+	var dist := half / tan(deg_to_rad(v) * 0.5)
+	var target: Vector3 = a.global_position + Vector3(0, half * 0.9, 0) + f * 0.45
+	var pos: Vector3 = a.global_position + side * dist + f * 0.9 + Vector3(0, half * 1.25, 0)
 	return {"pos": pos, "target": target, "fov": v, "focus": dist}
 
 ## Following shot: behind the actor and over their shoulder, looking where they go.
-func _follow(a: Actor3D) -> Dictionary:
+func _follow(a) -> Dictionary:
 	var v := _lens_or(lens_fov(TRACK_MM))
 	var f := _travel_dir(a)
 	var side := f.rotated(Vector3.UP, PI * 0.5)
 	if side.dot(stage.master_position() - a.global_position) < 0.0:
 		side = -side
-	var eye_y := a.head_position().y
-	var pos := a.global_position - f * 2.2 + side * 0.45 + Vector3(0, eye_y + 0.15, 0)
-	var target := a.global_position + f * 2.5 + Vector3(0, eye_y - 0.25, 0)
+	var eye_y: float = a.head_position().y - a.global_position.y
+	var back := 2.2
+	var up := 0.15
+	if not a is Actor3D:   # a vehicle: from well behind it and above its roof
+		var sz: Vector3 = a.size()
+		back = maxf(sz.x, sz.z) * 0.5 + 7.0
+		up = 1.8
+	var pos: Vector3 = a.global_position - f * back + side * 0.45 + Vector3(0, eye_y + up, 0)
+	var target: Vector3 = a.global_position + f * 2.5 + Vector3(0, eye_y - 0.25, 0)
 	return {"pos": pos, "target": target, "fov": v, "focus": 2.2}
+
+## Mounted on a mover (a car-mount): fixed to its side, near the front, looking ahead along
+## it, so the vehicle fills one side of the frame and the road rushes past.
+func _mount(m) -> Dictionary:
+	var v := _lens_or(lens_fov(TRACK_MM))
+	var b: Basis = m.global_basis
+	var sz: Vector3 = m.size() if m.has_method("size") else Vector3(0.6, 1.7, 0.4)
+	var half_w := maxf(sz.x, sz.z) * 0.5
+	var side := b.x if b.x.dot(stage.master_position() - m.global_position) >= 0.0 else -b.x
+	var pos: Vector3 = m.global_position + side * (half_w * 0.55 + 0.5) - b.z * half_w * 0.6 \
+		+ Vector3(0, sz.y * 0.75, 0)
+	var target: Vector3 = m.global_position + b.z * (half_w + 6.0) + Vector3(0, sz.y * 0.45, 0)
+	return {"pos": pos, "target": target, "fov": v, "focus": 3.0}
+
+## Half the framing height for a subject: ~1 m for a person, half a vehicle's height + air.
+func _half_size(a) -> float:
+	if a is Actor3D:
+		return 1.05
+	var sz: Vector3 = a.size()
+	return maxf(1.05, maxf(sz.y, maxf(sz.x, sz.z) * 0.5) * 0.75)
 
 ## First person: the camera is the actor's eyes (their head's turn and the walk's bob come
 ## with it); their own body is hidden while it is up.
@@ -353,14 +380,14 @@ func _pov(a: Actor3D) -> Dictionary:
 
 ## Where the subject walks; once they stop (and turn to talk), the camera keeps the line
 ## it was travelling on instead of swinging round with their body.
-func _travel_dir(a: Actor3D) -> Vector3:
+func _travel_dir(a) -> Vector3:
 	if a.is_walking() or _travel == Vector3.ZERO:
 		_travel = _facing(a)
 	return _travel
 
 ## The actor's floor facing (front = +Z).
-func _facing(a: Actor3D) -> Vector3:
-	var f := a.global_basis.z
+func _facing(a) -> Vector3:
+	var f: Vector3 = a.global_basis.z
 	f.y = 0
 	return f.normalized() if f.length() > 0.01 else Vector3.BACK
 

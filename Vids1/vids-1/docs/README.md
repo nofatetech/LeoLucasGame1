@@ -239,6 +239,15 @@ Crew roles as layers (writer, casting, sets, blocking, coverage, editing, prep c
       animate its own camera; the shot camera runs after actors and sets each frame.
       Demo: `episodes/camera_moves_demo.md`. Verified: setup error 0.000000 over 143 frames;
       screenplay cut list unchanged; 2D identical.
+- [x] **Movers** (props that drive): any `Props/` node can `[move: truck to dock_2 (slow|fast|4)]`,
+      `[move: truck along road]` (a `Paths/` Path3D), `[place: truck at gate]`, and
+      `[wait: arrive truck]`. It eases in/out, turns its nose to the road, spins `wheel*` child
+      nodes (axle = local X); `metadata/forward` fixes models that face -Z/±X. Camera
+      `track`/`follow`/`pan` work on movers, plus `[camera: mount truck]` (car-mount). New set
+      `loading_yard` (primitives; seed for the digital twin) and `episodes/loading_yard_demo.md`.
+      Sets get `nav_cell_size` (outdoor sets bake fast at 0.1). `render.sh` re-imports when a
+      script changed. Note: a render right after other 3D renders can very rarely differ
+      slightly (~41 dB PSNR, every frame) from the same code; re-render to compare 2D.
 - [ ] **Slice 4 — Previs tier + prep check**
 - [ ] **Slice 5 — Showcase sets** (cookie 2D vs 3D, interview, debate stage, …)
 - Realistic faces + lip sync: separate plan, later.

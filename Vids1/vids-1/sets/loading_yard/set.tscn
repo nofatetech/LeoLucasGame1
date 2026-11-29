@@ -1,0 +1,333 @@
+[gd_scene load_steps=30 format=3]
+
+[ext_resource type="Script" path="res://domains/set/stage_set.gd" id="1"]
+
+[sub_resource type="StandardMaterial3D" id="asphalt"]
+albedo_color = Color(0.18, 0.18, 0.19, 1)
+roughness = 0.95
+metallic = 0.0
+
+[sub_resource type="StandardMaterial3D" id="concrete"]
+albedo_color = Color(0.55, 0.55, 0.53, 1)
+roughness = 0.9
+metallic = 0.0
+
+[sub_resource type="StandardMaterial3D" id="wall"]
+albedo_color = Color(0.36, 0.45, 0.55, 1)
+roughness = 0.85
+metallic = 0.0
+
+[sub_resource type="StandardMaterial3D" id="door"]
+albedo_color = Color(0.12, 0.13, 0.15, 1)
+roughness = 0.6
+metallic = 0.3
+
+[sub_resource type="StandardMaterial3D" id="cab"]
+albedo_color = Color(0.75, 0.12, 0.1, 1)
+roughness = 0.45
+metallic = 0.2
+
+[sub_resource type="StandardMaterial3D" id="cargo"]
+albedo_color = Color(0.92, 0.92, 0.9, 1)
+roughness = 0.6
+metallic = 0.0
+
+[sub_resource type="StandardMaterial3D" id="tire"]
+albedo_color = Color(0.05, 0.05, 0.05, 1)
+roughness = 0.9
+metallic = 0.0
+
+[sub_resource type="StandardMaterial3D" id="glass"]
+albedo_color = Color(0.1, 0.15, 0.2, 1)
+roughness = 0.15
+metallic = 0.5
+
+[sub_resource type="StandardMaterial3D" id="crate"]
+albedo_color = Color(0.6, 0.45, 0.25, 1)
+roughness = 0.85
+metallic = 0.0
+
+[sub_resource type="StandardMaterial3D" id="line"]
+albedo_color = Color(0.9, 0.8, 0.2, 1)
+roughness = 0.7
+metallic = 0.0
+
+[sub_resource type="StandardMaterial3D" id="roof"]
+albedo_color = Color(0.3, 0.32, 0.35, 1)
+roughness = 0.8
+metallic = 0.0
+
+[sub_resource type="BoxMesh" id="ground_m"]
+size = Vector3(80, 0.1, 80)
+
+[sub_resource type="BoxMesh" id="yard_m"]
+size = Vector3(30, 0.02, 14)
+
+[sub_resource type="BoxMesh" id="wh_m"]
+size = Vector3(24, 7, 10)
+
+[sub_resource type="BoxMesh" id="door_m"]
+size = Vector3(3.2, 3.6, 0.1)
+
+[sub_resource type="BoxMesh" id="roof_m"]
+size = Vector3(24.4, 0.3, 10.4)
+
+[sub_resource type="BoxMesh" id="cab_m"]
+size = Vector3(2.3, 2.2, 1.9)
+
+[sub_resource type="BoxMesh" id="glass_m"]
+size = Vector3(2.0, 0.8, 0.05)
+
+[sub_resource type="BoxMesh" id="cargo_m"]
+size = Vector3(2.4, 2.6, 5.4)
+
+[sub_resource type="BoxMesh" id="chassis_m"]
+size = Vector3(2.1, 0.4, 7.6)
+
+[sub_resource type="BoxMesh" id="crate_m"]
+size = Vector3(0.9, 0.9, 0.9)
+
+[sub_resource type="BoxMesh" id="line_m"]
+size = Vector3(0.15, 0.03, 3.0)
+
+[sub_resource type="BoxMesh" id="office_m"]
+size = Vector3(5, 3.2, 4)
+
+[sub_resource type="CylinderMesh" id="wheel_m"]
+top_radius = 0.5
+bottom_radius = 0.5
+height = 0.35
+
+[sub_resource type="ProceduralSkyMaterial" id="skymat"]
+sky_top_color = Color(0.32, 0.5, 0.78, 1)
+sky_horizon_color = Color(0.72, 0.78, 0.85, 1)
+ground_horizon_color = Color(0.6, 0.6, 0.6, 1)
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("skymat")
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 3
+tonemap_mode = 4
+ssao_enabled = true
+glow_enabled = true
+fog_enabled = true
+fog_light_color = Color(0.7, 0.76, 0.85, 1)
+fog_density = 0.002
+
+[sub_resource type="Curve3D" id="road_curve"]
+_data = {
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, -18, 0, 10,  -2, 0, 0, 2, 0, 0, 0, 0, 10,  0, 0, 2, 0, 0, -2, 3, 0, 7,  0, 0, 0, 0, 0, 0, 3, 0, 2),
+"tilts": PackedFloat32Array(0, 0, 0, 0)
+}
+point_count = 4
+
+[node name="LoadingYard" type="Node3D"]
+script = ExtResource("1")
+start_marks = PackedStringArray("office", "yard")
+max_camera_distance = 30.0
+nav_cell_size = 0.1
+
+[node name="Env" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.85, 0.6, 0)
+light_energy = 1.3
+shadow_enabled = true
+directional_shadow_max_distance = 80.0
+
+[node name="Ground" type="Node3D" parent="."]
+
+[node name="Asphalt" type="MeshInstance3D" parent="Ground"]
+position = Vector3(0, -0.05, 0)
+mesh = SubResource("ground_m")
+surface_material_override/0 = SubResource("asphalt")
+
+[node name="Yard" type="MeshInstance3D" parent="Ground"]
+position = Vector3(0, 0.01, -1)
+mesh = SubResource("yard_m")
+surface_material_override/0 = SubResource("concrete")
+
+[node name="Line0" type="MeshInstance3D" parent="Ground"]
+position = Vector3(-12, 0.02, 10)
+rotation = Vector3(0, 1.5708, 0)
+mesh = SubResource("line_m")
+surface_material_override/0 = SubResource("line")
+
+[node name="Line1" type="MeshInstance3D" parent="Ground"]
+position = Vector3(-8, 0.02, 10)
+rotation = Vector3(0, 1.5708, 0)
+mesh = SubResource("line_m")
+surface_material_override/0 = SubResource("line")
+
+[node name="Line2" type="MeshInstance3D" parent="Ground"]
+position = Vector3(-4, 0.02, 10)
+rotation = Vector3(0, 1.5708, 0)
+mesh = SubResource("line_m")
+surface_material_override/0 = SubResource("line")
+
+[node name="Line3" type="MeshInstance3D" parent="Ground"]
+position = Vector3(0, 0.02, 10)
+rotation = Vector3(0, 1.5708, 0)
+mesh = SubResource("line_m")
+surface_material_override/0 = SubResource("line")
+
+[node name="Line4" type="MeshInstance3D" parent="Ground"]
+position = Vector3(4, 0.02, 10)
+rotation = Vector3(0, 1.5708, 0)
+mesh = SubResource("line_m")
+surface_material_override/0 = SubResource("line")
+
+[node name="Line5" type="MeshInstance3D" parent="Ground"]
+position = Vector3(8, 0.02, 10)
+rotation = Vector3(0, 1.5708, 0)
+mesh = SubResource("line_m")
+surface_material_override/0 = SubResource("line")
+
+[node name="Line6" type="MeshInstance3D" parent="Ground"]
+position = Vector3(12, 0.02, 10)
+rotation = Vector3(0, 1.5708, 0)
+mesh = SubResource("line_m")
+surface_material_override/0 = SubResource("line")
+
+[node name="Warehouse" type="Node3D" parent="."]
+
+[node name="Walls" type="MeshInstance3D" parent="Warehouse"]
+position = Vector3(0, 3.5, -13)
+mesh = SubResource("wh_m")
+surface_material_override/0 = SubResource("wall")
+
+[node name="Roof" type="MeshInstance3D" parent="Warehouse"]
+position = Vector3(0, 7.1, -13)
+mesh = SubResource("roof_m")
+surface_material_override/0 = SubResource("roof")
+
+[node name="Door1" type="MeshInstance3D" parent="Warehouse"]
+position = Vector3(-3, 1.8, -7.97)
+mesh = SubResource("door_m")
+surface_material_override/0 = SubResource("door")
+
+[node name="Door2" type="MeshInstance3D" parent="Warehouse"]
+position = Vector3(3, 1.8, -7.97)
+mesh = SubResource("door_m")
+surface_material_override/0 = SubResource("door")
+
+[node name="Office" type="MeshInstance3D" parent="Warehouse"]
+position = Vector3(-11, 1.6, -2)
+mesh = SubResource("office_m")
+surface_material_override/0 = SubResource("concrete")
+
+[node name="Props" type="Node3D" parent="."]
+
+[node name="truck" type="Node3D" parent="Props"]
+position = Vector3(-18, 0, 10)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="Chassis" type="MeshInstance3D" parent="Props/truck"]
+position = Vector3(0, 0.7, 0)
+mesh = SubResource("chassis_m")
+surface_material_override/0 = SubResource("tire")
+
+[node name="Cab" type="MeshInstance3D" parent="Props/truck"]
+position = Vector3(0, 2.0, 2.75)
+mesh = SubResource("cab_m")
+surface_material_override/0 = SubResource("cab")
+
+[node name="Windshield" type="MeshInstance3D" parent="Props/truck"]
+position = Vector3(0, 2.5, 3.71)
+mesh = SubResource("glass_m")
+surface_material_override/0 = SubResource("glass")
+
+[node name="Cargo" type="MeshInstance3D" parent="Props/truck"]
+position = Vector3(0, 2.25, -1.0)
+mesh = SubResource("cargo_m")
+surface_material_override/0 = SubResource("cargo")
+
+[node name="wheel_fl" type="Node3D" parent="Props/truck"]
+position = Vector3(1.1, 0.5, 2.7)
+
+[node name="Tire" type="MeshInstance3D" parent="Props/truck/wheel_fl"]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, 0, 1.5708)
+mesh = SubResource("wheel_m")
+surface_material_override/0 = SubResource("tire")
+
+[node name="wheel_fr" type="Node3D" parent="Props/truck"]
+position = Vector3(-1.1, 0.5, 2.7)
+
+[node name="Tire" type="MeshInstance3D" parent="Props/truck/wheel_fr"]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, 0, 1.5708)
+mesh = SubResource("wheel_m")
+surface_material_override/0 = SubResource("tire")
+
+[node name="wheel_rl" type="Node3D" parent="Props/truck"]
+position = Vector3(1.1, 0.5, -2.4)
+
+[node name="Tire" type="MeshInstance3D" parent="Props/truck/wheel_rl"]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, 0, 1.5708)
+mesh = SubResource("wheel_m")
+surface_material_override/0 = SubResource("tire")
+
+[node name="wheel_rr" type="Node3D" parent="Props/truck"]
+position = Vector3(-1.1, 0.5, -2.4)
+
+[node name="Tire" type="MeshInstance3D" parent="Props/truck/wheel_rr"]
+position = Vector3(0, 0, 0)
+rotation = Vector3(0, 0, 1.5708)
+mesh = SubResource("wheel_m")
+surface_material_override/0 = SubResource("tire")
+
+[node name="crate" type="Node3D" parent="Props"]
+position = Vector3(-6, 0, -5)
+
+[node name="Box" type="MeshInstance3D" parent="Props/crate"]
+position = Vector3(0, 0.45, 0)
+mesh = SubResource("crate_m")
+surface_material_override/0 = SubResource("crate")
+
+[node name="Marks" type="Node3D" parent="."]
+
+[node name="gate" type="Marker3D" parent="Marks"]
+position = Vector3(-18, 0, 10)
+rotation = Vector3(0, 1.5708, 0)
+
+[node name="dock_1" type="Marker3D" parent="Marks"]
+position = Vector3(-3, 0, -2.5)
+rotation = Vector3(0, 3.1416, 0)
+
+[node name="dock_2" type="Marker3D" parent="Marks"]
+position = Vector3(3, 0, -2.5)
+rotation = Vector3(0, 3.1416, 0)
+
+[node name="office" type="Marker3D" parent="Marks"]
+position = Vector3(-7.5, 0, 0.5)
+
+[node name="yard" type="Marker3D" parent="Marks"]
+position = Vector3(-5.5, 0, 1.5)
+
+[node name="bay" type="Marker3D" parent="Marks"]
+position = Vector3(0.8, 0, 2.2)
+
+[node name="Paths" type="Node3D" parent="."]
+
+[node name="road" type="Path3D" parent="Paths"]
+curve = SubResource("road_curve")
+
+[node name="Setups" type="Node3D" parent="."]
+
+[node name="master" type="Camera3D" parent="Setups"]
+position = Vector3(-6.0, 5.5, 22.0)
+rotation = Vector3(-0.1916, -0.245, 0)
+fov = 38.0
+far = 400.0
+
+[node name="drone" type="Camera3D" parent="Setups"]
+position = Vector3(14.0, 13.0, 16.0)
+rotation = Vector3(-0.5351, 0.7532, 0)
+fov = 50.0
+far = 400.0

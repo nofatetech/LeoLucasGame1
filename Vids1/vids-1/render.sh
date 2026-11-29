@@ -78,9 +78,12 @@ if [[ -z "${DISPLAY:-}" && -z "${WAYLAND_DISPLAY:-}" ]]; then
 fi
 command -v godot >/dev/null || die "godot not on PATH"
 # A fresh clone or worktree has no .godot/ import cache: without it, class names don't resolve
-# and the episode never finishes (the render runs forever). Import once first.
-if [[ ! -f .godot/global_script_class_cache.cfg ]]; then
-  echo "render.sh: first run here, importing the project (once)…"
+# and the episode never finishes (the render runs forever). Import first.
+# Same when a script was added or changed since the last import (a new class_name isn't known
+# until the class cache is rebuilt).
+cache=.godot/global_script_class_cache.cfg
+if [[ ! -f $cache ]] || [[ -n "$(find . -name '*.gd' -newer "$cache" -not -path './.godot/*' -print -quit)" ]]; then
+  echo "render.sh: importing the project (new or changed scripts)…"
   godot --headless --path . --import >/dev/null 2>&1 || true
 fi
 

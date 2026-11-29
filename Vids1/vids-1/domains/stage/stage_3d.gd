@@ -15,6 +15,7 @@ var set_node: StageSet
 var camera: ShotCamera          # the cinematographer: frames whichever shot is up
 var editor: CutEditor           # the editor: decides when to cut and to what
 var _actors := {}               # role id -> Actor3D
+var _movers := {}               # prop name -> Mover (made the first time a prop is moved)
 var _order := []                # role ids, first-speaker order
 var _nav_map: RID
 var _nav_region: RID
@@ -44,6 +45,10 @@ func build(set_id: String, roles: Array, datas: Dictionary, viewport: Vector2,
 	for a in _actors.values():
 		if not _is_seat(_actor_mark(a)):
 			a.face_now(_conversation_yaw(a))
+	for k in places:   # props named in the opening [place:] start there on frame one
+		if not _actors.has(k) and mover(k) and set_node.mark(places[k]):
+			var pm := set_node.mark(places[k])
+			mover(k).place(pm.global_position, pm.global_rotation.y if absf(pm.global_rotation.y) > 0.01 else INF)
 	camera = ShotCamera.new()
 	camera.name = "ShotCamera"
 	add_child(camera)
@@ -142,10 +147,20 @@ func block(ev: Dictionary) -> void:
 	if action == "place":
 		for pair in ev.get("pairs", []):
 			var pa: Actor3D = _actors.get(pair[0])
+			var pm := mover(pair[0]) if pa == null else null
+			if pm:
+				var m := set_node.mark(pair[1])
+				if m:
+					pm.place(m.global_position, m.global_rotation.y if absf(m.global_rotation.y) > 0.01 else INF)
+				else:
+					Log.warning("Place: no mark '%s' for %s" % [pair[1], pair[0]], "Stage3D")
 			if pa:
 				_place(pa, pair[1], _order.find(pair[0]))
 				if not _is_seat(pair[1]):
 					pa.face_now(_conversation_yaw(pa))
+		return
+	if action == "move":
+		_move(ev)
 		return
 	var a: Actor3D = _actors.get(ev.get("actor", ""))
 	if a == null:
@@ -166,6 +181,59 @@ func block(ev: Dictionary) -> void:
 				Log.warning("Anim: no clip '%s' for %s (rigged bodies only)" % [target, ev.actor], "Stage3D")
 		_: Log.warning("Blocking: unknown action '%s'" % action, "Stage3D")
 
+# --- movers (props that drive: boxes, carts, vehicles) ---
+
+## The Mover for a prop in the set's Props/ folder, or null if there's no such prop.
+func mover(prop_name: String) -> Mover:
+	if _movers.has(prop_name):
+		return _movers[prop_name]
+	var p := set_node.get_node_or_null("Props/" + prop_name) as Node3D
+	if p == null:
+		return null
+	var m := Mover.new()
+	m.setup(p)
+	add_child(m)
+	_movers[prop_name] = m
+	return m
+
+## [move: truck to dock_2 fast] / [move: truck along road 4]: {actor, target, via, speed}.
+func _move(ev: Dictionary) -> void:
+	var m := mover(str(ev.get("actor", "")))
+	if m == null:
+		Log.warning("Move: no prop '%s' in Props/" % ev.get("actor", ""), "Stage3D")
+		return
+	var target := str(ev.get("target", ""))
+	var speed: float = ev.get("speed", 0.0)
+	if speed <= 0.0:
+		speed = Mover.SPEEDS.get(str(ev.get("pace", "")), Mover.SPEEDS.normal)
+	if ev.get("via", "to") == "along":
+		var path := set_node.get_node_or_null("Paths/" + target) as Path3D
+		if path == null or path.curve == null:
+			Log.warning("Move: no path '%s' in Paths/" % target, "Stage3D")
+			return
+		var pts := PackedVector3Array()
+		for p in path.curve.get_baked_points():
+			pts.append(path.global_transform * p)
+		m.drive(pts, speed)
+		return
+	var goal: Variant = null
+	if set_node.mark(target):
+		goal = set_node.mark(target).global_position
+	elif _actors.has(target):
+		goal = _actors[target].global_position
+	elif set_node.get_node_or_null("Props/" + target):
+		goal = (set_node.get_node("Props/" + target) as Node3D).global_position
+	if goal == null:
+		Log.warning("Move: no mark, actor or prop '%s'" % target, "Stage3D")
+		return
+	m.drive(PackedVector3Array([goal]), speed)
+
+## An actor or a mover (props are made movers on demand), for the camera.
+func subject(name: String) -> Object:
+	if _actors.has(name):
+		return _actors[name]
+	return mover(name)
+
 ## The first actor walking, or "" (the editor holds the master while someone walks).
 func walking_role() -> String:
 	for id in _actors:
@@ -177,7 +245,12 @@ func walking_role() -> String:
 func is_busy(role: String = "") -> bool:
 	if role != "":
 		var a: Actor3D = _actors.get(role)
+		if a == null and _movers.has(role):
+			return _movers[role].is_walking()
 		return a != null and a.is_busy()
+	for mv in _movers.values():
+		if mv.is_walking():
+			return true
 	for a in _actors.values():
 		if a.is_busy():
 			return true
@@ -318,9 +391,9 @@ func _void_set() -> StageSet:
 ## load, synchronously, so paths are the same on every render.
 func _bake_nav() -> void:
 	var nm := NavigationMesh.new()
-	nm.cell_size = 0.05
-	nm.cell_height = 0.05
-	nm.agent_radius = 0.2   # a multiple of cell_size
+	nm.cell_size = set_node.nav_cell_size
+	nm.cell_height = set_node.nav_cell_size
+	nm.agent_radius = snappedf(0.2, nm.cell_size) if nm.cell_size <= 0.2 else nm.cell_size   # a multiple of cell_size
 	nm.agent_height = 1.6
 	nm.agent_max_climb = 0.1
 	nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_MESH_INSTANCES

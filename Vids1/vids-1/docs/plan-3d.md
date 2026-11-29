@@ -40,6 +40,10 @@ subject (`[camera: track leo]` = `[shot: track leo]`), `[camera: manual|auto]` f
 auto-editor, and exact following of set `Setups/` cameras. Still open: crane, `[camera: cross]`,
 car-mount shots on props (comes with non-humanoid movers).
 
+**Movers shipped (2026-11-29):** non-human movers (props that drive to marks or along
+`Paths/`), car-mount shots, and the `loading_yard` set. Movers are not navmesh obstacles once
+they move (the navmesh is baked at load); routes come from marks and paths, not avoidance.
+
 **Decisions (2026-11-29):**
 - **80% useful, 20% beautiful.** Basics first: sets, marks, blocking, cameras, cuts, previs.
   Beauty (asset quality, lighting polish) comes from swapping assets, not from new code.

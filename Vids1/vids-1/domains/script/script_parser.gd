@@ -139,6 +139,8 @@ static func _normalize(inner: String) -> Dictionary:
 	if c != -1:
 		verb = inner.substr(0, c).strip_edges()
 		args = inner.substr(c + 1).strip_edges()
+	if verb in MOVE_VERBS:
+		return _move(args)
 	if verb in BLOCK_VERBS or verb == "block":
 		return _blocking(verb, args)
 	if verb == "wait" and args.begins_with("arrive"):   # [wait: arrive leo] / [wait: arrive]
@@ -179,7 +181,7 @@ const FILLER := ["to", "at", "on", "down", "up", "towards", "toward", "the", "in
 ##   [walk: leo to door]  [walk: leo, door]  [run: leo to lucas]  [sit: lucas at chair]
 ##   [sit: lucas]  [stand: lucas]  [turn: leo to lucas]  [look: leo at fridge]
 ##   [anim: leo dance] [anim: lucas pickup]   (a clip from the animation library)
-##   [place: leo at door, lucas at chair]           (opening positions, instant)
+##   [place: leo at door, lucas at chair]           (opening positions, instant; props too)
 ##   [block: leo walks to door] / [block: lucas sits down]   (natural short form)
 static func _blocking(verb: String, args: String) -> Dictionary:
 	if verb == "place":
@@ -236,10 +238,10 @@ const SHOT_KINDS := {
 	"close": "close", "closeup": "close", "close-up": "close", "cu": "close",
 	"ots": "ots", "over": "ots", "insert": "insert", "cutaway": "insert", "setup": "setup",
 	"track": "track", "tracking": "track", "follow": "follow", "pan": "pan",
-	"pov": "pov", "first-person": "pov",
+	"pov": "pov", "first-person": "pov", "mount": "mount", "car-mount": "mount",
 }
 ## Camera moves that are really shots on a subject ([camera: track leo] = [shot: track leo]).
-const SUBJECT_MOVES := ["track", "follow", "pan", "pov"]
+const SUBJECT_MOVES := ["track", "follow", "pan", "pov", "mount"]
 const SHOT_FILLER := ["over", "shoulder", "of", "shot", "with", "and", "from"]
 
 ## Camera directive -> event. Shapes:
@@ -283,6 +285,33 @@ static func _camera(verb: String, args: String) -> Dictionary:
 		"focus":
 			return {"type": "focus", "subject": words[0] if words.size() > 0 else ""}
 	return {}
+
+# --- movers (3D stage: props that drive) ---
+
+const MOVE_VERBS := ["move", "drive"]
+const PACES := ["slow", "walk", "normal", "fast", "run"]
+
+## [move: truck to dock_2] [move: truck to dock_2 fast] [drive: truck along road 4]
+## -> {type:"block", action:"move", actor, target, via:"to"|"along", pace, speed}
+static func _move(args: String) -> Dictionary:
+	var words := _words(args)
+	var via := "along" if "along" in words else "to"
+	words.erase("along")
+	var pace := ""
+	var speed := 0.0
+	var rest := []
+	for w in words:
+		if w in PACES:
+			pace = w
+		elif w.is_valid_float():
+			speed = float(w)
+		else:
+			rest.append(w)
+	if rest.size() < 2:
+		push_warning("Move needs '<prop> to <mark>' or '<prop> along <path>': [move: %s]" % args)
+		return {}
+	return {"type": "block", "action": "move", "actor": rest[0], "target": rest[rest.size() - 1],
+		"via": via, "pace": pace, "speed": speed}
 
 ## Lowercase words without commas or filler ("leo to the door" -> [leo, door]).
 static func _words(text: String) -> Array:
