@@ -1,7 +1,19 @@
-[gd_scene load_steps=42 format=3]
+[gd_scene load_steps=54 format=3]
 
 [ext_resource type="Script" path="res://domains/set/stage_set.gd" id="1"]
 [ext_resource type="Script" path="res://sets/loading_yard/loading_yard.gd" id="3"]
+[ext_resource type="PackedScene" path="res://sets/loading_yard/fetched/car_kit/delivery.glb" id="truck_glb"]
+[ext_resource type="PackedScene" path="res://sets/loading_yard/fetched/car_kit/box.glb" id="box_glb"]
+[ext_resource type="PackedScene" path="res://sets/loading_yard/fetched/car_kit/cone.glb" id="cone_glb"]
+[ext_resource type="PackedScene" path="res://sets/loading_yard/fetched/industrial_kit/building-l.glb" id="bld_l"]
+[ext_resource type="PackedScene" path="res://sets/loading_yard/fetched/industrial_kit/building-f.glb" id="bld_f"]
+[ext_resource type="PackedScene" path="res://sets/loading_yard/fetched/industrial_kit/building-c.glb" id="bld_c"]
+[ext_resource type="PackedScene" path="res://sets/loading_yard/fetched/industrial_kit/building-a.glb" id="bld_a"]
+[ext_resource type="PackedScene" path="res://sets/loading_yard/fetched/industrial_kit/shipping-container-a.glb" id="cont_a"]
+[ext_resource type="PackedScene" path="res://sets/loading_yard/fetched/industrial_kit/shipping-container-b.glb" id="cont_b"]
+[ext_resource type="PackedScene" path="res://sets/loading_yard/fetched/industrial_kit/shipping-container-c.glb" id="cont_c"]
+[ext_resource type="PackedScene" path="res://sets/loading_yard/fetched/industrial_kit/detail-tank-large.glb" id="tank"]
+[ext_resource type="PackedScene" path="res://sets/loading_yard/fetched/industrial_kit/water-tower.glb" id="tower"]
 [ext_resource type="Texture2D" path="res://sets/loading_yard/fetched/sky/kloofendal_48d_partly_cloudy_puresky_1k.hdr" id="2"]
 
 [sub_resource type="StandardMaterial3D" id="asphalt"]
@@ -164,7 +176,7 @@ point_count = 6
 
 [sub_resource type="Curve3D" id="to_truck_curve"]
 _data = {
-"points": PackedVector3Array(0, 0, 0, 0, 0, 0, -1.4, 0, -4.4,  0, 0, -1.5, 0, 0, 1.5, -0.8, 0, 3.5,  -1.2, 0, 0, 1.2, 0, 0, 1.5, 0, 5.4,  0, 0, 0, 0, 0, 0, 3, 0, 2.6),
+"points": PackedVector3Array(0, 0, 0, 0, 0, 0, -1.4, 0, -4.4,  0, 0, -1.5, 0, 0, 1.5, -0.8, 0, 3.5,  -1.2, 0, 0, 1.2, 0, 0, 1.5, 0, 4.6,  0, 0, 0, 0, 0, 0, 3, 0, 1.7),
 "tilts": PackedFloat32Array(0, 0, 0, 0)
 }
 point_count = 4
@@ -265,78 +277,61 @@ position = Vector3(-11, 1.6, -2)
 mesh = SubResource("office_m")
 surface_material_override/0 = SubResource("concrete")
 
+[node name="Dressing" type="Node3D" parent="."]
+
+[node name="BuildingL" parent="Dressing" instance=ExtResource("bld_l")]
+transform = Transform3D(7.0000, 0, -0.0000, 0, 7, 0, 0.0000, 0, 7.0000, -24, 0, -14)
+
+[node name="BuildingF" parent="Dressing" instance=ExtResource("bld_f")]
+transform = Transform3D(-0.0000, 0, -7.0000, 0, 7, 0, 7.0000, 0, -0.0000, -26, 0, 2)
+
+[node name="BuildingC" parent="Dressing" instance=ExtResource("bld_c")]
+transform = Transform3D(-7.0000, 0, 0.0001, 0, 7, 0, -0.0001, 0, -7.0000, 24, 0, -12)
+
+[node name="BuildingA" parent="Dressing" instance=ExtResource("bld_a")]
+transform = Transform3D(-0.0000, 0, 7.0000, 0, 7, 0, -7.0000, 0, -0.0000, 34, 0, -2)
+
+[node name="Tank" parent="Dressing" instance=ExtResource("tank")]
+transform = Transform3D(4.6053, 0, -1.9471, 0, 5, 0, 1.9471, 0, 4.6053, -17, 0, -15)
+
+[node name="Tower" parent="Dressing" instance=ExtResource("tower")]
+transform = Transform3D(7.0000, 0, -0.0000, 0, 7, 0, 0.0000, 0, 7.0000, 18, 0, -19)
+
+[node name="ContainerA" parent="Dressing" instance=ExtResource("cont_a")]
+transform = Transform3D(7.0000, 0, -0.0000, 0, 7, 0, 0.0000, 0, 7.0000, 22, 0, -6)
+
+[node name="ContainerB" parent="Dressing" instance=ExtResource("cont_b")]
+transform = Transform3D(7.0000, 0, -0.0000, 0, 7, 0, 0.0000, 0, 7.0000, 24.8, 0, -6)
+
+[node name="ContainerC" parent="Dressing" instance=ExtResource("cont_c")]
+transform = Transform3D(7.0000, 0, -0.0000, 0, 7, 0, 0.0000, 0, 7.0000, 23.4, 2.45, -6)
+
+[node name="ContainerD" parent="Dressing" instance=ExtResource("cont_a")]
+transform = Transform3D(-0.0000, 0, -7.0000, 0, 7, 0, 7.0000, 0, -0.0000, 20.5, 0, -9)
+
+[node name="Cone1" parent="Dressing" instance=ExtResource("cone_glb")]
+transform = Transform3D(1.2000, 0, -0.0000, 0, 1.2, 0, 0.0000, 0, 1.2000, 5, 0, 0.5)
+
+[node name="Cone2" parent="Dressing" instance=ExtResource("cone_glb")]
+transform = Transform3D(1.2000, 0, -0.0000, 0, 1.2, 0, 0.0000, 0, 1.2000, 5, 0, -1.5)
+
 [node name="Props" type="Node3D" parent="."]
 
 [node name="truck" type="Node3D" parent="Props"]
 position = Vector3(-18, 0, 10)
 rotation = Vector3(0, 1.5708, 0)
 
-[node name="Chassis" type="MeshInstance3D" parent="Props/truck"]
-position = Vector3(0, 0.7, 0)
-mesh = SubResource("chassis_m")
-surface_material_override/0 = SubResource("tire")
-
-[node name="Cab" type="MeshInstance3D" parent="Props/truck"]
-position = Vector3(0, 2.0, 2.75)
-mesh = SubResource("cab_m")
-surface_material_override/0 = SubResource("cab")
-
-[node name="Windshield" type="MeshInstance3D" parent="Props/truck"]
-position = Vector3(0, 2.5, 3.71)
-mesh = SubResource("glass_m")
-surface_material_override/0 = SubResource("glass")
-
-[node name="Cargo" type="MeshInstance3D" parent="Props/truck"]
-position = Vector3(0, 2.25, -1.0)
-mesh = SubResource("cargo_m")
-surface_material_override/0 = SubResource("cargo")
-
-[node name="wheel_fl" type="Node3D" parent="Props/truck"]
-position = Vector3(1.1, 0.5, 2.7)
-
-[node name="Tire" type="MeshInstance3D" parent="Props/truck/wheel_fl"]
-position = Vector3(0, 0, 0)
-rotation = Vector3(0, 0, 1.5708)
-mesh = SubResource("wheel_m")
-surface_material_override/0 = SubResource("tire")
-
-[node name="wheel_fr" type="Node3D" parent="Props/truck"]
-position = Vector3(-1.1, 0.5, 2.7)
-
-[node name="Tire" type="MeshInstance3D" parent="Props/truck/wheel_fr"]
-position = Vector3(0, 0, 0)
-rotation = Vector3(0, 0, 1.5708)
-mesh = SubResource("wheel_m")
-surface_material_override/0 = SubResource("tire")
-
-[node name="wheel_rl" type="Node3D" parent="Props/truck"]
-position = Vector3(1.1, 0.5, -2.4)
-
-[node name="Tire" type="MeshInstance3D" parent="Props/truck/wheel_rl"]
-position = Vector3(0, 0, 0)
-rotation = Vector3(0, 0, 1.5708)
-mesh = SubResource("wheel_m")
-surface_material_override/0 = SubResource("tire")
-
-[node name="wheel_rr" type="Node3D" parent="Props/truck"]
-position = Vector3(-1.1, 0.5, -2.4)
-
-[node name="Tire" type="MeshInstance3D" parent="Props/truck/wheel_rr"]
-position = Vector3(0, 0, 0)
-rotation = Vector3(0, 0, 1.5708)
-mesh = SubResource("wheel_m")
-surface_material_override/0 = SubResource("tire")
+[node name="Model" parent="Props/truck" instance=ExtResource("truck_glb")]
+transform = Transform3D(1.8, 0, 0, 0, 1.8, 0, 0, 0, 1.8, 0, 0, 0)
 
 [node name="Hold" type="Node3D" parent="Props/truck"]
-position = Vector3(0, 1.1, -2.6)
+position = Vector3(0, 1.2, -1.8)
 
 [node name="crate" type="Node3D" parent="Props"]
 position = Vector3(-6, 0, -5.5)
 
-[node name="Box" type="MeshInstance3D" parent="Props/crate"]
-position = Vector3(0, 0.45, 0)
-mesh = SubResource("crate_m")
-surface_material_override/0 = SubResource("crate")
+[node name="Model" parent="Props/crate" instance=ExtResource("box_glb")]
+transform = Transform3D(1.2500, 0, -0.0000, 0, 1.25, 0, 0.0000, 0, 1.2500, 0, 0, 0)
 
 [node name="forklift" type="Node3D" parent="Props"]
 position = Vector3(-6, 0, -2)

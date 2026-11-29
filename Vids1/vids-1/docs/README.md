@@ -301,6 +301,11 @@ Crew roles as layers (writer, casting, sets, blocking, coverage, editing, prep c
       Piper already peak-normalizes each clip (voices sit within ~5 dB), so per-line leveling
       was tried and dropped: the peak ceiling left it ~1 dB of room. Audio is now 48 kHz AAC
       160k. 2D frames unchanged.
+- [x] **loading_yard with real models** (2026-11-29): Kenney Car Kit (delivery van as the truck,
+      box as the crate, cones) and City Kit Industrial (buildings, containers, tank, water
+      tower) at their real-world scale (×1.8 / ×7), fetched via `assets.json` (manual Kenney
+      zips, checksummed), not committed. Warehouse and forklift stay primitive (no forklift in
+      the kits). The van's `wheel-*` nodes spin with the Mover as-is.
 - Realistic faces + lip sync: separate plan, later.
 
 ### M8 — Story graph (multi-path stories)  ⬜  (research done; see progress log)
