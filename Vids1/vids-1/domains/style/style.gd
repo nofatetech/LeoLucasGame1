@@ -10,6 +10,9 @@ extends Resource
 @export var resolution: Vector2i = Vector2i(0, 0)
 ## Fullscreen post effect: "" | "anaglyph" | "bw" | "crt".
 @export var shader: String = ""
+## Keep captions out of the post effect (blur, pixelation): subtitles draw above it, so they
+## stay readable. Off by default: the effect covers everything, as before.
+@export var below_captions := false
 
 func has_resolution() -> bool:
 	return resolution.x > 0 and resolution.y > 0

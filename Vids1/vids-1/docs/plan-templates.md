@@ -24,7 +24,9 @@ A `Style` resolves episode `style:` → show/season (`--style`) → none. Two pa
   responsive** (positions derived from viewport size) so it adapts.
 - **Post shader** — fullscreen effect: `anaglyph` (red/cyan 3D glasses), `bw` (silent-film),
   `crt`. A `CanvasLayer` + screen-reading `ColorRect` shader. Built-ins in `StyleLibrary`,
-  overridable via `universes/<u>/styles/<id>.tres`.
+  overridable via `universes/<u>/styles/<id>.tres`. The shader sees the whole frame, 2D or 3D.
+  A style with `below_captions = true` keeps subtitles out of the effect (they draw above it,
+  so blur or pixelation never hurts readability); the default covers captions too.
 
 (Aspect = the real-world publish gap — vertical Shorts matter more than the gimmicks.)
 

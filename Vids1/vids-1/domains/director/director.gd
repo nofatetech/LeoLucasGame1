@@ -216,7 +216,11 @@ func _apply_style(name: String) -> void:
 				name, s.resolution.x, s.resolution.y, vp.x, vp.y], "Director")
 	if s.shader != "":
 		_add_post_shader(s.shader)
-		Log.info("Style shader: %s" % s.shader, "Director")
+		Log.info("Style shader: %s%s" % [s.shader, " (below captions)" if s.below_captions else ""], "Director")
+		if s.below_captions:   # captions over the style (100) and grade (50) passes
+			var ui := get_parent().get_node_or_null("UI") as CanvasLayer
+			if ui:
+				ui.layer = 110
 
 func _add_post_shader(shader_name: String) -> void:
 	var path := "res://domains/style/shaders/%s.gdshader" % shader_name
