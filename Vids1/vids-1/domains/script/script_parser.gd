@@ -169,13 +169,14 @@ static func _normalize(inner: String) -> Dictionary:
 
 # --- blocking (3D stage; docs/plan-3d.md §2) ---
 
-const BLOCK_VERBS := ["place", "walk", "run", "sit", "stand", "turn", "look"]
+const BLOCK_VERBS := ["place", "walk", "run", "sit", "stand", "turn", "look", "anim"]
 const FILLER := ["to", "at", "on", "down", "up", "towards", "toward", "the", "into", "in"]
 
 ## Blocking directive -> {type:"block", action, actor, target} (actor/target are script
 ## aliases or mark names; the Director resolves aliases). Accepted shapes:
 ##   [walk: leo to door]  [walk: leo, door]  [run: leo to lucas]  [sit: lucas at chair]
 ##   [sit: lucas]  [stand: lucas]  [turn: leo to lucas]  [look: leo at fridge]
+##   [anim: leo dance] [anim: lucas pickup]   (a clip from the animation library)
 ##   [place: leo at door, lucas at chair]           (opening positions, instant)
 ##   [block: leo walks to door] / [block: lucas sits down]   (natural short form)
 static func _blocking(verb: String, args: String) -> Dictionary:

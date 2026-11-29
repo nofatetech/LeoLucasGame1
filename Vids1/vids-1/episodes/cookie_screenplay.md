@@ -24,3 +24,6 @@ lucas: (whisper) Prove it.
 [wait: arrive leo]
 leo: It was the LAST one! [camera: push-in 1.2]
 lucas: Then you should have been faster.
+[anim: lucas dance]
+[shot: two]
+[wait: 2.5]

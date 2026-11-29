@@ -29,6 +29,12 @@ its own line it holds (through moves) until the next line starts. Not built yet:
 `pan`, `crane`, `[camera: cross]`, more than two people in one exchange (singles pick the
 other half of the last exchange, else the nearest actor). 2D ignores camera verbs for now.
 
+**Rigged actors shipped (2026-11-29):** §4 with the Quaternius Universal Animation Library
+(CC0, 65-bone Unreal-style skeleton, 43 clips) as the one shared body + library. Clips are
+picked from the actor's state; the role keeps its own head (built in code), so recasting
+a body never changes who the character is. `[anim: <who> <clip>]` added. Not yet: a
+retarget for other skeletons (Kenney Blocky), per-role body models, finger or face rigs.
+
 **Decisions (2026-11-29):**
 - **80% useful, 20% beautiful.** Basics first: sets, marks, blocking, cameras, cuts, previs.
   Beauty (asset quality, lighting polish) comes from swapping assets, not from new code.

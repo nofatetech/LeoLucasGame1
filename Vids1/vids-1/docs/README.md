@@ -217,6 +217,13 @@ Crew roles as layers (writer, casting, sets, blocking, coverage, editing, prep c
       pull-out | shake 0.3 | handheld | setup x]`, `[lens: 35]`, `[focus: leo]`. The render log
       prints the cut list. Sets gain `camera_bounds`. Walking up to an actor now aims for where
       they will be (e.g. after standing up). Verified wide + vertical; 2D unchanged.
+- [x] **Rigged actors** (between slices 3 and 4): Quaternius Universal Animation Library (CC0,
+      `actors/ual/`) replaces the procedural mannequin. `RiggedBody` dresses it in the role's
+      colors and puts the role's head (hair, eyes, talking mouth) on the head bone. Clips follow
+      what the actor does (idle, talking idle with hand gestures, walk/jog synced to speed, sit
+      enter/idle/talk/exit), and `[anim: leo dance]` plays any of the 43 clips (aliases: dance,
+      cheer, pickup, interact, punch, wave, kneel, …). `MannequinBody` (procedural) stays as the
+      fallback (`render.sh --body mannequin`). Verified wide + vertical + mannequin; 2D unchanged.
 - [ ] **Slice 4 — Previs tier + prep check**
 - [ ] **Slice 5 — Showcase sets** (cookie 2D vs 3D, interview, debate stage, …)
 - Realistic faces + lip sync: separate plan, later.

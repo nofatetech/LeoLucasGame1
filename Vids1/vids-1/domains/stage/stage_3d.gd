@@ -148,6 +148,9 @@ func block(ev: Dictionary) -> void:
 		"stand": a.stand_up(func(): a.turn_to(a.global_position + _dir_yaw(_conversation_yaw(a))))
 		"turn": a.turn_to(_point_of(target, a))
 		"look": a.look_at_point(_look_point(target, a))
+		"anim":
+			if not a.play_anim(target):
+				Log.warning("Anim: no clip '%s' for %s (rigged bodies only)" % [target, ev.actor], "Stage3D")
 		_: Log.warning("Blocking: unknown action '%s'" % action, "Stage3D")
 
 ## The first actor walking, or "" (the editor holds the master while someone walks).
