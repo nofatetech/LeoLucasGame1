@@ -130,7 +130,9 @@ func _play_say(beat: Dictionary, index: int) -> void:
 ## Returns {wav: AudioStreamWAV, dur: float} - dur drives the playhead.
 func _clip_for(c: Node, beat: Dictionary) -> Dictionary:
 	var lang := _resolve_language(beat, c)
-	var model: String = c.data.voice_for(lang)
+	var model: String = _voice_override(beat)
+	if model == "":
+		model = c.data.voice_for(lang)
 	if model != "":
 		var wav := Tts.synth(beat.text, model, _voice_length, _voice_noise)
 		if wav != null:
@@ -138,6 +140,15 @@ func _clip_for(c: Node, beat: Dictionary) -> Dictionary:
 		Log.warning("TTS failed for voice '%s', using tone" % model, "Director")
 	var dur := maxf(MIN_BEAT, SECS_PER_CHAR * beat.text.length()) * _voice_length
 	return {"wav": Tone.speech_like(dur, 140.0 * c.data.voice_pitch), "dur": dur}
+
+## The episode's `voices:` choice for this line's role (alias first, then cast id), or "".
+func _voice_override(beat: Dictionary) -> String:
+	if _script == null:
+		return ""
+	for key in [str(beat.get("role", "")), str(beat.get("speaker", ""))]:
+		if key != "" and _script.voices.has(key):
+			return str(_script.voices[key])
+	return ""
 
 ## Language for a line, most specific first:
 ## @lang -> character -> episode (.md) -> show/season (--language) -> hard default.

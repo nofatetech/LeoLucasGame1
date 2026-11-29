@@ -75,6 +75,11 @@ func _check_cast(fallback_lang: String) -> void:
 		if data.language != "":
 			lang = data.language
 		var model := data.voice_for(lang)
+		for alias in _script.cast:   # the episode's voices: override (by alias or id)
+			if _script.cast[alias] == id and _script.voices.has(alias):
+				model = str(_script.voices[alias])
+		if _script.voices.has(id):
+			model = str(_script.voices[id])
 		var voice := "tone (no voice for '%s')" % lang
 		if model != "":
 			if not Tts.available():
@@ -82,7 +87,7 @@ func _check_cast(fallback_lang: String) -> void:
 				warnings.append("Voice: Piper is not installed; %s speaks as a tone" % id)
 			elif not Tts.has_voice(model):
 				voice = "%s (model missing: tone)" % model
-				warnings.append("Voice: model '%s' for %s is missing in ~/Apps/piper" % [model, id])
+				warnings.append("Voice: model '%s' for %s is missing: run tools/piper_voice.py %s" % [model, id, model])
 			else:
 				voice = model
 		else:

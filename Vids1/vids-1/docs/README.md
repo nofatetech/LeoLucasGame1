@@ -282,6 +282,14 @@ Crew roles as layers (writer, casting, sets, blocking, coverage, editing, prep c
       `loading_yard` set script (`[cue: counter Label=value]`, `[cue: carry forklift crate]`,
       `[cue: drop crate]`), forklift prop, exit/to_truck paths, dock_cam/scan_cam setups.
       Known: only two English Piper voices are installed, so the narrator shares one.
+- [x] **Voices per episode + license-aware install**: frontmatter `voices: { narrator:
+      en_US-ljspeech-high }` overrides a role's voice (by alias or cast id) without touching the
+      character; the prep check shows it and suggests `tools/piper_voice.py <name>` when it's
+      missing. `tools/piper_voice.py` installs Piper voices and prints the training data's
+      license, flagging non-commercial ones. **Note:** `en_US-ryan-high` (Leo, Sage) and
+      `en_US-hfc_*` are CC BY-NC-SA: fine for personal videos, not for client work. Safe English
+      voices: ljspeech (f, PD), joe (m, CC0), norman/john (m, PD), alba (f, CC BY).
+      `order_journey` now uses ljspeech/joe/norman.
 - Realistic faces + lip sync: separate plan, later.
 
 ### M8 — Story graph (multi-path stories)  ⬜  (research done; see progress log)
