@@ -17,6 +17,7 @@ extends Resource
 @export var cast: Dictionary = {}     # alias -> cast id
 @export var captions: String = "names"  # caption prefix: names (character) | roles (script alias) | off
 @export var beats: Array = []
+var problems: Array = []              # parser warnings (skipped directives), for the prep check
 
 ## Resolve a dialogue alias to a cast id. Falls back to the alias itself.
 func resolve(alias: String) -> String:

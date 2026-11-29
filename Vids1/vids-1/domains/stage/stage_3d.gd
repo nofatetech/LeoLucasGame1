@@ -59,8 +59,70 @@ func build(set_id: String, roles: Array, datas: Dictionary, viewport: Vector2,
 	editor.cam = camera
 	editor.stage = self
 	add_child(editor)
-	get_viewport().msaa_3d = Viewport.MSAA_4X   # clean edges on furniture and actors
+	if Actor3D._cmdline_value("--tier") == "previs":
+		_previs()
+	else:
+		get_viewport().msaa_3d = Viewport.MSAA_4X   # clean edges on furniture and actors
 	return _actors
+
+# --- previs tier (render.sh --tier previs) ---
+
+var _slate: Label               # previs: shot name + timecode, burnt in
+var _clock := 0.0
+
+## A fast draft for blocking and cut review: grey sets (actors keep their colors), no GI,
+## fog, glow, SSAO or point/spot shadows, no MSAA, and a slate burnt in.
+func _previs() -> void:
+	var grey := StandardMaterial3D.new()
+	grey.albedo_color = Color(0.62, 0.62, 0.6)
+	grey.roughness = 1.0
+	for n in set_node.find_children("*", "GeometryInstance3D", true, false):
+		if not _is_actor_part(n):
+			(n as GeometryInstance3D).material_override = grey
+	for n in set_node.find_children("*", "WorldEnvironment", true, false):
+		var env := ((n as WorldEnvironment).environment as Environment).duplicate() as Environment
+		env.sdfgi_enabled = false
+		env.ssao_enabled = false
+		env.ssil_enabled = false
+		env.ssr_enabled = false
+		env.glow_enabled = false
+		env.volumetric_fog_enabled = false
+		env.fog_enabled = false
+		(n as WorldEnvironment).environment = env
+	for n in set_node.find_children("*", "Light3D", true, false):
+		if not n is DirectionalLight3D:
+			(n as Light3D).shadow_enabled = false
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED   # (render.sh also halves the output size)
+	var layer := CanvasLayer.new()
+	layer.layer = 120
+	_slate = Label.new()
+	_slate.position = Vector2(12, 8)
+	_slate.add_theme_font_size_override("font_size", 14)
+	_slate.add_theme_color_override("font_color", Color(1, 0.9, 0.2))
+	_slate.add_theme_color_override("font_outline_color", Color.BLACK)
+	_slate.add_theme_constant_override("outline_size", 6)
+	layer.add_child(_slate)
+	add_child(layer)
+	Log.info("Tier: previs (grey sets, no GI, slate)", "Stage3D")
+
+func _is_actor_part(n: Node) -> bool:
+	var p := n.get_parent()
+	while p:
+		if p is Actor3D:
+			return true
+		p = p.get_parent()
+	return false
+
+func _process(delta: float) -> void:
+	# The video clock: frames since launch (the stage is built a couple of frames in).
+	_clock = Engine.get_process_frames() * delta
+	if _slate:
+		var s := camera.shot
+		var who := str(s.get("subject", ""))
+		if str(s.get("other", "")) != "":
+			who += "/" + str(s.other)
+		_slate.text = "PREVIS  %02d:%05.2f   %s %s%s" % [int(_clock / 60.0), fmod(_clock, 60.0), s.kind, who,
+			"   [manual]" if editor.manual else ""]
 
 ## A line starts: everyone else looks at the speaker; the speaker at whom they talk to.
 ## The editor then picks the shot. `beat` is the say beat (emote, text, scene).

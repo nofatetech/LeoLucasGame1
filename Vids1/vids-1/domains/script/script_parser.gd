@@ -11,7 +11,15 @@ static func parse_file(path: String) -> EpisodeScript:
 		return EpisodeScript.new()
 	return parse_text(FileAccess.get_file_as_string(path))
 
+## Problems found while parsing (directives skipped, malformed verbs), for the prep check.
+static var problems: Array = []
+
+static func _warn(msg: String) -> void:
+	push_warning(msg)
+	problems.append(msg)
+
 static func parse_text(text: String) -> EpisodeScript:
+	problems = []
 	var ep := EpisodeScript.new()
 	var lines := text.split("\n")
 	var i := 0
@@ -54,6 +62,7 @@ static func parse_text(text: String) -> EpisodeScript:
 			b["scene_mood"] = scene_mood
 			b["scene_grade"] = scene_grade
 			ep.beats.append(b)
+	ep.problems = problems.duplicate()
 	return ep
 
 # Text after a scene heading, or "" if the line isn't one. Accepts "## Scene: kitchen — night"
@@ -168,7 +177,7 @@ static func _normalize(inner: String) -> Dictionary:
 		"music": return {"type": "music", "name": name, "action": action if action else "start"}
 		"slide", "media": return {"type": "media", "name": name, "action": action if action else "start"}
 		_:
-			push_warning("Directive not yet supported, skipped: [%s]" % verb)
+			_warn("Directive not yet supported, skipped: [%s]" % verb)
 			return {}
 
 # --- blocking (3D stage; docs/plan-3d.md §2) ---
@@ -194,18 +203,18 @@ static func _blocking(verb: String, args: String) -> Dictionary:
 	var words := _words(args)
 	if verb == "block":
 		if words.size() < 2:
-			push_warning("Blocking needs '<who> <verb> [target]': [block: %s]" % args)
+			_warn("Blocking needs '<who> <verb> [target]': [block: %s]" % args)
 			return {}
 		var v: String = words[1]
 		if v.ends_with("s") and v.substr(0, v.length() - 1) in BLOCK_VERBS:
 			v = v.substr(0, v.length() - 1)
 		if not v in BLOCK_VERBS:
-			push_warning("Blocking verb not yet supported, skipped: [block: %s]" % args)
+			_warn("Blocking verb not yet supported, skipped: [block: %s]" % args)
 			return {}
 		verb = v
 		words.remove_at(1)
 	if words.is_empty():
-		push_warning("Blocking needs an actor: [%s]" % verb)
+		_warn("Blocking needs an actor: [%s]" % verb)
 		return {}
 	return {"type": "block", "action": verb, "actor": words[0],
 		"target": words[words.size() - 1] if words.size() > 1 else ""}
@@ -224,7 +233,7 @@ static func _cue(verb: String, args: String) -> Dictionary:
 		verb = args if sp == -1 else args.substr(0, sp)
 		args = "" if sp == -1 else args.substr(sp + 1).strip_edges()
 	if verb == "":
-		push_warning("Cue needs a verb: [cue: <verb> <args>]")
+		_warn("Cue needs a verb: [cue: <verb> <args>]")
 		return {}
 	return {"type": "cue", "verb": verb.to_lower(), "args": args}
 
@@ -262,7 +271,7 @@ static func _camera(verb: String, args: String) -> Dictionary:
 	match verb:
 		"shot":
 			if words.is_empty() or not SHOT_KINDS.has(words[0]):
-				push_warning("Shot kind not supported, skipped: [shot: %s]" % args)
+				_warn("Shot kind not supported, skipped: [shot: %s]" % args)
 				return {}
 			return {"type": "shot", "kind": SHOT_KINDS[words[0]],
 				"subject": words[1] if words.size() > 1 else "",
@@ -308,7 +317,7 @@ static func _move(args: String) -> Dictionary:
 		else:
 			rest.append(w)
 	if rest.size() < 2:
-		push_warning("Move needs '<prop> to <mark>' or '<prop> along <path>': [move: %s]" % args)
+		_warn("Move needs '<prop> to <mark>' or '<prop> along <path>': [move: %s]" % args)
 		return {}
 	return {"type": "block", "action": "move", "actor": rest[0], "target": rest[rest.size() - 1],
 		"via": via, "pace": pace, "speed": speed}

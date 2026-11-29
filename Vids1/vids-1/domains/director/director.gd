@@ -71,6 +71,9 @@ func run() -> void:
 	var forced := _cmdline_value("--stage")   # render.sh --stage 2d|3d
 	if forced != "":
 		script.stage = forced
+	if "--check" in OS.get_cmdline_user_args():   # render.sh --check: prep check only
+		_prep_check(script)
+		return
 	if script.stage == "3d":
 		_build_stage_3d(script)
 	else:
@@ -422,6 +425,14 @@ func _build_stage_3d(script: EpisodeScript) -> void:
 	_layout_stage(_viewport_size(), _viewport_size().x / _viewport_size().y < 0.9, 0.0)
 	Log.info("Stage: 3d (set=%s, renderer=%s)" % [set_id if set_id else "void",
 		RenderingServer.get_current_rendering_method()], "Director")
+
+## The script supervisor's pass: print the call sheet and problems, exit 1 on errors.
+func _prep_check(script: EpisodeScript) -> void:
+	var check := PrepCheck.new()
+	check.run(script, script.stage, _resolve_set_id(script) if script.stage == "3d" else "",
+		_fallback_language, self)
+	print(check.report())
+	get_tree().quit(0 if check.ok() else 1)
 
 ## Set, most specific first: frontmatter `set:` -> first scene's location + time as a slug
 ## ("kitchen — night" / "INT. KITCHEN — NIGHT" -> kitchen_night) -> location alone -> "" (void).

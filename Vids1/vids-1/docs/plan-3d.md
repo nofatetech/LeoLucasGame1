@@ -44,6 +44,11 @@ car-mount shots on props (comes with non-humanoid movers).
 `Paths/`), car-mount shots, and the `loading_yard` set. Movers are not navmesh obstacles once
 they move (the navmesh is baked at load); routes come from marks and paths, not avoidance.
 
+**Slice 4 shipped (2026-11-29):** `PrepCheck` (domains/director/prep_check.gd) runs before
+every render via render.sh; `--tier previs` as in §6 but at half output size (encoding was
+the bottleneck, so half-res 3D alone gave only 1.35×). The Studio dock doesn't run the
+check or offer previs yet.
+
 **Decisions (2026-11-29):**
 - **80% useful, 20% beautiful.** Basics first: sets, marks, blocking, cameras, cuts, previs.
   Beauty (asset quality, lighting polish) comes from swapping assets, not from new code.
@@ -315,7 +320,7 @@ existing episode where it can.
    load a set, spawn two mannequins on marks, one fixed camera setup. `cookie.md` renders in 3D.
 2. **Slice 2 — Blocking.** Marks, nav walks, sit/stand/turn/look-at, `place`/`walk`/`[wait: arrive]`.
 3. **Slice 3 — Cameras.** `[shot:]`, `[camera:]`, lenses, setups; then auto-coverage + cutting. ✅
-4. **Slice 4 — Previs tier + prep check.** Grey-box mode with burnt-in shot names; call sheet.
+4. **Slice 4 — Previs tier + prep check.** Grey-box mode with burnt-in shot names; call sheet. ✅
 5. **Slice 5 — Showcase sets** 1 → 2 → 3, then 4–6 as time allows. Final-tier lighting per set.
 6. **Later:** takes; director's viewport (look through a setup, drag marks and cameras,
    save back to `set.tscn`, part of the Studio panel); 3D positional sound + room reverb;

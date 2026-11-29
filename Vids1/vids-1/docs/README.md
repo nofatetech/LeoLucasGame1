@@ -248,7 +248,13 @@ Crew roles as layers (writer, casting, sets, blocking, coverage, editing, prep c
       Sets get `nav_cell_size` (outdoor sets bake fast at 0.1). `render.sh` re-imports when a
       script changed. Note: a render right after other 3D renders can very rarely differ
       slightly (~41 dB PSNR, every frame) from the same code; re-render to compare 2D.
-- [ ] **Slice 4 — Previs tier + prep check**
+- [x] **Slice 4 — Previs tier + prep check**: `render.sh --check` (and automatically before
+      every render; `--no-check` to override) is the script supervisor: a call sheet (cast,
+      voices, set, marks, setups, props, shots called) and every missing name — cast, Piper
+      voices, marks, seats, props, paths, setups, shot subjects, `[anim:]` clips, sfx, music,
+      slides, skipped directives — in about a second; errors stop the render. `--tier previs`:
+      half output size; in 3D grey-box sets, no GI/fog/glow/SSAO/point shadows, and a slate
+      (shot + timecode) burnt in. Kitchen screenplay: 26% → 77% of real time (~3× faster).
 - [ ] **Slice 5 — Showcase sets** (cookie 2D vs 3D, interview, debate stage, …)
 - Realistic faces + lip sync: separate plan, later.
 

@@ -47,6 +47,21 @@ var _first := true            # the first pose snaps (a seated opening doesn't b
 static func available() -> bool:
 	return ResourceLoader.exists(MODEL)
 
+## Would [anim: <name>] find a clip? (alias, clip name with or without _Loop, any case)
+static func has_clip(name: String) -> bool:
+	if not available():
+		return false
+	var model := (load(MODEL) as PackedScene).instantiate()
+	var player := model.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
+	var clip: String = ALIASES.get(name.to_lower(), name)
+	var want := [clip.to_lower(), clip.trim_suffix("_Loop").to_lower()]
+	var found := false
+	for c in player.get_animation_list():
+		if String(c).to_lower() in want:
+			found = true
+	model.free()
+	return found
+
 func build(a: Actor3D) -> void:
 	_model = (load(MODEL) as PackedScene).instantiate() as Node3D
 	_model.scale = Vector3.ONE * SCALE
