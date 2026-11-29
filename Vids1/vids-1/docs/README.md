@@ -188,6 +188,16 @@ deterministic, no engine fork. **Auto + override**; keep it simple, ship per sli
   (PNG/JPG/WebP) or a mix — the `Character` contract is shape-agnostic. Ours-by-default for
   coherence; CC0 packs supported; bake assets + licenses into the repo (no fetch at render).
 
+### M11 — 3D scenes, run like a real production  ⬜  (plan: [`plan-3d.md`](plan-3d.md))
+A 3D stage next to the 2D one, sharing the script grammar and the Director's beat clock.
+Crew roles as layers (writer, casting, sets, blocking, coverage, editing, prep check, render tiers).
+- [ ] **Slice 1 — 3D stage skeleton** (`stage: 3d`, Forward+, set + mannequins on marks)
+- [ ] **Slice 2 — Blocking** (marks, nav walks, sit/stand/turn/look-at)
+- [ ] **Slice 3 — Cameras** (shots, lenses, setups, auto-coverage + cutting)
+- [ ] **Slice 4 — Previs tier + prep check**
+- [ ] **Slice 5 — Showcase sets** (cookie 2D vs 3D, interview, debate stage, …)
+- Realistic faces + lip sync: separate plan, later.
+
 ### M8 — Story graph (multi-path stories)  ⬜  (research done; see progress log)
 Prior art: Ink/Twine/Yarn for authoring; formal models (choices-as-edges/nodes, hypertext,
 storylets/quality-based, character supernodes). Maps cleanly onto us:

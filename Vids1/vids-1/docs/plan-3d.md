@@ -1,0 +1,262 @@
+# Plan — 3D scenes, run like a real production  [M11]
+
+Status: **PLAN** (not built yet).
+
+Add a **3D stage** next to the flat 2D one: real sets, actors who walk, sit, and look, and
+cameras that cover a scene the way a film crew would. The goal is realism in two senses:
+1. **The output:** the frame looks like a photographed room with lighting that reads as real.
+2. **The making:** authoring feels like a production. A writer writes, a director blocks,
+   a cinematographer covers, an editor cuts. Each role is its own layer, with sensible
+   defaults, so a plain script still renders well.
+
+**Decisions (2026-11-29):**
+- **80% useful, 20% beautiful.** Basics first: sets, marks, blocking, cameras, cuts, previs.
+  Beauty (asset quality, lighting polish) comes from swapping assets, not from new code.
+- **Realistic talking people, later.** Faces, lip sync, and eyes are a separate plan.
+  This plan only leaves the hooks (a `face` slot on the actor, viseme events from the
+  existing mouth timing).
+- **Same principles as the 2D path:** dialogue is the clock; auto-direct by default and let
+  the script override; renders are deterministic; assets are baked into the repo, never
+  fetched at render time.
+- **One script format for both stages.** Verbs are abstract (`[shot: close on leo]`,
+  `leo walks to door`). The 2D stage maps them to `Camera2D` and slides; the 3D stage
+  maps them to `Camera3D` and walking. The parser and Director are shared.
+
+---
+
+## 1. The production model
+
+Each crew role is one layer. It owns one kind of file or decision, and each layer can be
+swapped or grown without touching the others.
+
+| Role | Layer | Owns | Default when the script says nothing |
+|---|---|---|---|
+| **Writer** | `episodes/*.md` | Story, dialogue, action lines | (required) |
+| **Casting** | `actors/` + episode `cast:` | Which actor plays which role | Universe's default actor per character |
+| **Production design** | `sets/<id>/` | Geometry, props, lights, **marks**, **camera setups** | Set's default marks per role |
+| **Director** | blocking | Where actors stand and move, beat by beat | Actors start on their marks and face whoever is speaking |
+| **Cinematographer** | coverage | Which shots exist for each beat (master, singles, OTS) | Generated from the blocking, keeping the 180° rule |
+| **Editor** | cut list | Which shot is on screen when | Cut to the speaker, with a minimum hold and reaction shots |
+| **Script supervisor** | prep check | Continuity and missing assets | Runs before every render; it fails early, not mid-render |
+| **Post** | grade, sound, captions | Already built for 2D | Mood → grade, as today; adds 3D positional sound |
+| **Producer** | render tiers | Previs vs final, takes | `previs` while writing, `final` to ship |
+
+The **role vs actor** split matters. "Leo" is a role in the story. The actor is a body, a
+walk style, and a voice. Recasting changes one line in `cast:`, and one actor can appear in
+several shows.
+
+---
+
+## 2. Script grammar (writer + director)
+
+Keep Markdown and the existing grammar. Borrow **screenplay conventions** (Fountain style) so a
+real writer can read it, and add 3D verbs as ordinary directives (unknown verbs already
+warn and skip).
+
+```markdown
+---
+title: "The Last Cookie"
+stage: 3d                     # 2d (default) | 3d
+set: kitchen_night            # sets/<id>/
+cast: { leo: actor_a, lucas: actor_b }
+---
+
+## INT. KITCHEN — NIGHT {mood: tense}
+[place: leo at fridge, lucas at table]
+
+> Leo opens the fridge. The light spills across the floor.
+
+leo: (annoyed) You took the last cookie.
+[block: lucas stands] [block: lucas walks to counter]
+lucas: (whisper) Prove it.
+[shot: close on leo] [camera: push-in 1.5]
+[wait: 1.2]
+```
+
+- **Scene heading:** `## INT./EXT. LOCATION — TIME` opens a scene, and `## Scene: …` keeps
+  working. LOCATION picks the set when the frontmatter does not, and TIME picks the light rig.
+- **Action lines:** `> …` is description for the reader, not a caption. Later, simple action
+  lines can be parsed into blocking ("Leo opens the fridge" → `interact leo fridge`).
+- **Blocking verbs** (Span or Point, see `timeline-spec.md`):
+  `place`, `walk to <mark|actor>`, `run to`, `sit [at <mark>]`, `stand`, `turn to`,
+  `look at`, `pick up <prop>`, `put down`, `gesture <name>`, `enter [from <mark>]`, `exit [to <mark>]`.
+  Short form `[block: leo walks to door]` and long form `[walk: leo, door]` resolve to the same event.
+- **Camera verbs:** `[shot: wide|medium|close|two|ots <a> <b>|insert <prop>]`,
+  `[camera: setup <name>]`, `[camera: push-in|pull-out|pan|track <actor>|crane|handheld|shake]`,
+  `[lens: 35]`, `[focus: leo]` (focus pull).
+- **Timing:** a move started on a beat runs in parallel with dialogue. A line that must
+  wait for a walk uses `[wait: arrive leo]` (the beat clock waits for the walk to finish).
+
+---
+
+## 3. Sets (production design)
+
+A set is a Godot scene plus a small resource, so a designer works in the Godot editor and
+the Director only reads named things:
+
+```
+sets/kitchen_night/
+  set.tscn          # geometry, props, lights, WorldEnvironment
+  set.tres          # Set: id, default light rig, role → start mark
+  LICENSES/         # one file per third-party asset
+```
+
+Named nodes inside `set.tscn`, found by group:
+- **Marks** (`Marker3D`, group `mark`): `fridge`, `table`, `door`, `couch_left`.
+  A mark has a position and a facing, plus optional `sit` / `lean` flags.
+- **Camera setups** (`Camera3D`, group `setup`): `master`, `kitchen_reverse`, `window`.
+  Coverage uses these first and generates the rest.
+- **Props** (group `prop`): `fridge`, `cookie_jar`, anything an actor can interact with or
+  the camera can do an `insert` on.
+- **Navigation:** one `NavigationRegion3D` baked from the floor, so walks route around furniture.
+- **Light rigs:** child nodes named `light_day`, `light_night`, … toggled by TIME / `{light:}`.
+
+---
+
+## 4. Actors (casting)
+
+- **One standard humanoid skeleton** for every actor (Godot `SkeletonProfileHumanoid`,
+  retargeted on import). Any animation then works on any actor. This is the main thing
+  that keeps the cast scalable.
+- An actor is `actors/<id>/actor.tres`: model (`.glb`), voice (Piper, as today), walk speed,
+  height, idle style, and later a face rig.
+- **Animation library** shared by all actors: `idle`, `idle_talk`, `walk`, `run`, `turn_l/r`,
+  `sit_down`, `sit_idle`, `stand_up`, `point`, `shrug`, `wave`, `pick_up`. One `AnimationTree`
+  state machine per actor. Head and eye **look-at** is procedural (`LookAtModifier3D`), not
+  an animation.
+- Talking without lip sync (this plan): `idle_talk` body motion plus a jaw bone or blend
+  shape driven by the existing mouth-open signal. That is enough to read who is speaking.
+
+---
+
+## 5. Auto-direction (cinematographer + editor)
+
+The rules real crews use, as small rule functions with tunable numbers:
+- **Coverage per scene:** a master (all actors), a single on each speaker, and an OTS for
+  each pair facing each other. Use the set's camera setups first, then generate cameras from
+  the actors' positions and the lens.
+- **180° rule:** pick the axis between the two main actors. Generated cameras stay on one side
+  unless the script says `[camera: cross]`.
+- **Cutting:** cut to the speaker on a new line; hold for at least ~1.2 s; don't cut on lines
+  under ~0.8 s; cut to a listener on a long line (reaction); go back to the master
+  when someone walks or enters.
+- **Moves:** a walk the camera is on gets a `track` or a pan; emphasis gets a slow push-in.
+- **Lens defaults:** master 24–35 mm, medium 50 mm, close 85 mm, with depth of field on close shots.
+- Every rule yields to an explicit `[shot:]` / `[camera:]` on the same beat.
+
+---
+
+## 6. Render tiers (producer)
+
+| Tier | Looks | Use |
+|---|---|---|
+| `previs` | Grey materials, flat light, no GI, half resolution, burnt-in shot names + timecode | Blocking and cut review in seconds |
+| `final` | Forward+, SDFGI or baked GI, volumetric fog, soft shadows, DoF, motion blur | The deliverable |
+
+`./render.sh <ep> [style] --tier previs|final`. 3D episodes launch with
+`--rendering-method forward_plus`; 2D episodes keep GL Compatibility, so nothing changes for them.
+
+**Takes (later):** `--take N` seeds the choices the auto-director makes (which reaction
+shot, cut timing within bounds), so a take is varied but still reproducible.
+
+---
+
+## 7. Prep check (script supervisor)
+
+Runs before every render and as `./render.sh <ep> --check`:
+- Every role has an actor, every mark/prop/setup named in the script exists in the set,
+  and every animation used exists in the library.
+- **Continuity:** an actor who exits scene 2 at `door` and is in the same set in scene 3
+  starts there unless placed; a prop picked up stays in hand until put down.
+- A **call sheet**: sets, actors, props, and music the episode needs, with license status.
+
+---
+
+## 8. Architecture
+
+```
+domains/
+  script/          # parser learns: scene headings, action lines, blocking + camera verbs
+  director/        # beat clock (unchanged) → emits Blocking/Camera events to the active stage
+  stage/           # Stage interface: place, move, look, shot, cut
+    stage_2d.gd    #   current behaviour (Camera2D, slides)
+    stage_3d.gd    #   loads set, spawns actors, nav, cameras
+  coverage/        # NEW: coverage + cutting rules → a cut list per scene
+  actor/           # NEW: Actor resource, AnimationTree, look-at, jaw
+  set/             # NEW: Set resource, mark/setup/prop lookup
+actors/ sets/      # content (glTF + .tres + LICENSES)
+```
+
+The Director stays the single owner of time. Stages only receive "at beat N, do X", so the
+2D and 3D stages can't drift apart in timing.
+
+**Determinism:** no physics simulation on render paths (walks are nav path + animation,
+time from the beat clock); any noise (handheld, grain) derives from the frame index.
+Verify with two final renders compared byte for byte, as Slice A of M10 does.
+
+**Budget:** 6 GB VRAM on the dev laptop (RTX 3060). Keep a set under ~2 GB of textures
+(use 2K textures; 4K only for hero props).
+
+---
+
+## 9. Assets
+
+All committed assets must allow **redistribution in a public repo** (CC0 preferred, CC-BY
+with attribution OK). Anything else (Mixamo, store packs) goes in a git-ignored
+`assets_local/` and is never required by a sample episode. Check each license when downloading
+and copy it into `LICENSES/`.
+
+| Need | Source | License | Notes |
+|---|---|---|---|
+| Real-looking skies + lighting | **Poly Haven** HDRIs | CC0 | Biggest realism win per byte |
+| Real-looking surfaces | **Poly Haven** textures, **ambientCG** | CC0 | Wood, tile, plaster, concrete, fabric |
+| Real-looking props + furniture | **Poly Haven** models | CC0 | Photoscanned; limited range, high quality |
+| Fast blockout sets | **Kenney** Furniture Kit, City Kit, Nature Kit, Food Kit, Car Kit | CC0 | Stylized; perfect for previs and stylized shows |
+| More stylized sets | **KayKit** (Kay Lousberg) packs, **Quaternius** modular packs | CC0 | Restaurant, dungeon, city, sci-fi |
+| Placeholder actors + animations | **Quaternius** Universal Animation Library + mannequin | CC0 | Humanoid rig, retargets in Godot |
+| Realistic humans (later) | **MPFB** (MakeHuman for Blender) | CC0 output | Real proportions, clothing, face rig |
+| Extra animations (local only) | **Mixamo** | Adobe terms, no redistribution | `assets_local/` only |
+| Ambience + foley | **Freesound** (CC0 filter), **Kenney** audio | CC0 | Room tone, footsteps, doors |
+
+---
+
+## 10. Showcase scenes
+
+Each one proves specific features. They're ordered by build order, and each reuses an
+existing episode where it can.
+
+1. **The Last Cookie — 2D vs 3D** (`episodes/cookie.md`, set `kitchen_night`). The same script
+   on both stages, side by side. Proves the shared grammar. Shows a night kitchen, fridge light
+   spill, two actors, a walk to a mark, and auto-coverage. Kenney furniture for previs, Poly Haven
+   materials for final.
+2. **Interview set** (template `interview`, set `studio_interview`). Two chairs, three cameras
+   (wide, two singles), soft key light, a dark background. The most useful format for real
+   content (NoFate Media, client explainers). Proves seated blocking, OTS, and cutting rules.
+3. **The Taco Debate as a TV debate** (`episodes/taco_debate.md`, set `debate_stage`). Podiums,
+   spotlights, a moderator, crane moves. Proves 3+ actors, light rigs, and an ensemble master.
+4. **Walk-and-talk at golden hour** (set `street_golden`). A Poly Haven HDRI with a Kenney or
+   Quaternius street. Proves walking dialogue, tracking shots, and `[wait: arrive]`.
+5. **Noir office** (set `office_noir`). Rain on the window, slatted blind shadows, volumetric
+   fog, one desk lamp. Pure lighting showcase; proves light rigs and the `noir` grade in 3D.
+6. **Presenter with a screen** (`episodes/slides_demo.md`, set `office_day`). A presenter at a
+   desk with slides on a wall screen (reuses `[slide:]`). The product-explainer format clients ask for.
+
+---
+
+## Build sequence
+
+1. **Slice 1 — 3D stage skeleton.** `stage: 3d`, Forward+ launch flag, `Stage` interface,
+   load a set, spawn two mannequins on marks, one fixed camera setup. `cookie.md` renders in 3D.
+2. **Slice 2 — Blocking.** Marks, nav walks, sit/stand/turn/look-at, `place`/`walk`/`[wait: arrive]`.
+3. **Slice 3 — Cameras.** `[shot:]`, `[camera:]`, lenses, setups; then auto-coverage + cutting.
+4. **Slice 4 — Previs tier + prep check.** Grey-box mode with burnt-in shot names; call sheet.
+5. **Slice 5 — Showcase sets** 1 → 2 → 3, then 4–6 as time allows. Final-tier lighting per set.
+6. **Later:** takes; director's viewport (look through a setup, drag marks and cameras,
+   save back to `set.tscn`, part of the Studio panel); 3D positional sound + room reverb;
+   realistic humans + lip sync (its own plan).
+
+## Open questions
+- Sets in the repo vs a separate asset repo (size: photoscanned sets get big fast; Git LFS?).
+- How much of the action-line text to parse into blocking vs requiring explicit verbs.
+- SDFGI (dynamic, any set) vs baked lightmaps (prettier, needs a bake step per set) for `final`.
+- Do 2D episodes gain the same blocking verbs (slide to a mark) now, or only when needed?
