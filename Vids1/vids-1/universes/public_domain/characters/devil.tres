@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="CharacterData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://domains/character/character_data.gd" id="1_data"]
+
+[resource]
+script = ExtResource("1_data")
+id = "devil"
+display_name = "Devil"
+body = "blocky"
+body_color = Color(0.12, 0.1, 0.12, 1)
+pants_color = Color(0.1, 0.08, 0.1, 1)
+skin_color = Color(0.78, 0.18, 0.14, 1)
+hair_color = Color(0.1, 0.05, 0.05, 1)
+eye_color = Color(0.98, 0.85, 0.2, 1)
+long_sleeves = true
+accessories = Array[String](["horns"])
+voices = {
+"en": "en_US-joe-medium"
+}
+bio = "Sample blocky character: a smiling devil who makes generous offers."
+tags = ["sample", "blocky"]

@@ -230,6 +230,13 @@ Crew roles as layers (writer, casting, sets, blocking, coverage, editing, prep c
       enter/idle/talk/exit), and `[anim: leo dance]` plays any of the 43 clips (aliases: dance,
       cheer, pickup, interact, punch, wave, kneel, …). `MannequinBody` (procedural) stays as the
       fallback (`render.sh --body mannequin`). Verified wide + vertical + mannequin; 2D unchanged.
+- [x] **Blocky cast**: `BlockyBody`, a block figure riding the same UAL rig (all clips, sits,
+      `[anim:]`, head look-at), with a pixel face that talks. Built from CharacterData: `body =
+      "blocky"`, shirt/pants/skin/hair/shoe colors, long sleeves, shirt and face pictures,
+      `build = "kid"`, and accessories (cap, hard_hat, hair, glasses, beard, apron, backpack, crown,
+      horns). `--check` warns on unknown accessories; `render.sh --body blocky` forces it. Samples
+      farmer, devil, kid + `blocky_demo.md`. Renders faster than the rigged mannequin (23% vs 15%
+      of real time). How to add a person: plan-3d.md §4 "Blocky cast".
 - [x] **Set cues**: `[cue: <verb> <args>]` / `[viz: <args>]` reach the set's own
       `cue(verb, args)` (raw args), so a set (e.g. a data map) owns its directives. No cue()
       → warning + skip; 2D ignores. Verified on a test set, a plain set and 2D.

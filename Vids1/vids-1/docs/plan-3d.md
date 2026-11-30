@@ -170,6 +170,49 @@ Named nodes inside `set.tscn`, found by folder (`Marks/`, `Setups/`, `Props/`):
 - Talking without lip sync (this plan): `idle_talk` body motion plus a jaw bone or blend
   shape driven by the existing mouth-open signal. That is enough to read who is speaking.
 
+### Blocky cast (built)
+
+`BlockyBody` (`domains/actor/blocky_body.gd`) is a block figure on the same UAL rig: the
+mannequin's skin is hidden and rigid boxes ride its bones, so it keeps every clip, `[anim:]`
+alias, sit, walk and head look-at that `RiggedBody` has (it *is* a RiggedBody with its own dress
+step). The face is a pixel face on the head front whose mouth opens with the voice. It renders
+faster than the skinned mannequin. A role picks it with `body = "blocky"`; `render.sh --body
+blocky` puts the whole cast in blocks for one render.
+
+Add a person in 10 lines: save as `universes/<u>/characters/<id>.tres` and cast it as `<id>`.
+
+```
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+[ext_resource type="Script" path="res://domains/character/character_data.gd" id="1"]
+[resource]
+script = ExtResource("1")
+id = "driver"
+display_name = "Driver"
+body = "blocky"
+body_color = Color(0.9, 0.5, 0.1, 1)
+accessories = Array[String](["cap", "glasses"])
+voices = { "en": "en_US-joe-medium" }
+```
+
+Every other field is optional (colors take four numbers):
+
+| Field | Default | What it does |
+|---|---|---|
+| `body_color` | grey | shirt |
+| `pants_color`, `shoe_color` | denim, dark brown | trousers, shoes |
+| `skin_color`, `hair_color`, `eye_color` | | head, hands, hair and brows, eyes |
+| `has_hair` | true | adds `hair_short` unless a `hair_*` accessory is listed |
+| `long_sleeves` | false | lower arms in the shirt color instead of skin |
+| `build` | `"adult"` | `"kid"`: ~1.1 m, bigger head, chunkier limbs |
+| `shirt_texture` | none | picture on the shirt front (logo, uniform); transparent pixels show the shirt |
+| `face_texture` | pixel face | replaces the face (it then doesn't talk) |
+| `accessories` | `[]` | `cap`, `hard_hat`, `hair_short`, `hair_long`, `glasses`, `beard`, `apron`, `backpack`, `crown`, `horns` |
+| `accessory_colors` | per item | `{"cap": Color(0.8, 0.1, 0.1, 1)}`; cap uses the shirt color, hair and beard the hair color |
+
+`--check` warns about an accessory name that isn't in the kit. Samples: `farmer`, `devil`, `kid`
+in `universes/public_domain/characters/`; demo episode `episodes/blocky_demo.md`. New kit items
+are a few boxes in `BlockyBody.KIT`.
+
 ---
 
 ## 5. Auto-direction (cinematographer + editor)

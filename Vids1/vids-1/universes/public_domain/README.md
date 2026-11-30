@@ -16,6 +16,9 @@ the look from its `Look` fields). Two looks:
   for a clean edge); it's auto-scaled to the native cast height. Optional `mouth_closed` /
   `mouth_open` cutouts lip-sync via swap. See `characters/glyph.tres`.
 
+For a 3D block figure (toy-brick style) add `body = "blocky"` plus optional clothes, build and
+accessories: see `docs/plan-3d.md` §4 "Blocky cast" (`farmer`, `devil`, `kid` are samples).
+
 Then fill identity/voice/bible (`id`, `display_name`, `voices`, `bio`, `tags`). If the art is
 sourced (not ours), add its license/attribution under `LICENSES/` — see below.
 

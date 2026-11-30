@@ -19,6 +19,7 @@ const SIT_CLIP := 1.3         # seconds Sitting_Enter / Sitting_Exit last
 const BLEND := 0.25           # crossfade between clips (s)
 const HEAD_SPEED := 4.0
 const SEAT_SHIFT := 0.24      # how far back the clip moves the hips when sitting (m, unscaled)
+const SEAT_HEIGHT := 0.5      # hip height in the seated clips (m, unscaled)
 
 ## Short names a script can use in [anim:] -> clip names.
 const ALIASES := {
@@ -43,6 +44,7 @@ var _custom_done := false
 var _sit_state := ""          # "" | "enter" | "seated" | "exit"
 var _look := Vector2.ZERO
 var _first := true            # the first pose snaps (a seated opening doesn't blend from idle)
+var _scale := SCALE           # model scale (BlockyBody's kid build is smaller)
 
 static func available() -> bool:
 	return ResourceLoader.exists(MODEL)
@@ -64,23 +66,19 @@ static func has_clip(name: String) -> bool:
 
 func build(a: Actor3D) -> void:
 	_model = (load(MODEL) as PackedScene).instantiate() as Node3D
-	_model.scale = Vector3.ONE * SCALE
+	_scale = _scale_for(a.data)
+	_model.scale = Vector3.ONE * _scale
 	add_child(_model)
 	_skeleton = _model.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	_player = _model.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer
 	# Godot's importer loops clips named *_Loop and strips the suffix (Idle_Loop -> Idle);
 	# _resolve() accepts either spelling.
 	_player.animation_finished.connect(func(_n): _custom_done = true)
-	_dress(a.data)
 	_head_bone = _skeleton.find_bone("Head")
-	# The role's head replaces the mannequin's: shrink the mannequin head inside it.
-	var shrink := HeadShrink.new()
-	shrink.bone = _head_bone
-	_skeleton.add_child(shrink)
 	_head = Node3D.new()
 	_head.name = "RoleHead"
 	add_child(_head)
-	_mouth = MannequinBody.build_head(_head, a.data)
+	_dress(a.data)
 	_play("Idle_Loop", 0.0)
 
 func head_position() -> Vector3:
@@ -100,7 +98,7 @@ func play_custom(name: String) -> bool:
 	return true
 
 func pose(a: Actor3D, delta: float) -> void:
-	_mouth.scale.y = lerpf(0.15, 1.0, a._mouth_open)
+	_set_mouth(a._mouth_open)
 	var walking := a._gait > 0.05 and a.is_walking()
 	if walking or a._sit_goal > 0.0 or a._seated:
 		_custom = ""   # moving or sitting ends a custom clip
@@ -133,7 +131,9 @@ func pose(a: Actor3D, delta: float) -> void:
 	_player.speed_scale = speed
 	# Sitting_Enter carries the hips back over the seat; the actor's origin is the seat point,
 	# so pull the model forward by what the clip has moved back.
-	_model.position.z = shift * SCALE
+	_model.position.z = shift * _scale
+	# A smaller build sits lower in the same clip: lift it to the seat height.
+	_model.position.y = smoothstep(0.0, 1.0, a._sit) * SEAT_HEIGHT * (SCALE - _scale)
 	_place_head(a, delta)
 
 func _play(clip: String, blend: float) -> void:
@@ -163,7 +163,7 @@ func _place_head(a: Actor3D, delta: float) -> void:
 	if _head_bone < 0:
 		return
 	var bone := _skeleton.global_transform * _skeleton.get_bone_global_pose(_head_bone)
-	var neck := bone.origin - a.global_transform.basis.y * 0.07 * SCALE
+	var neck := bone.origin - a.global_transform.basis.y * 0.07 * _scale
 	var target := a.look_angles(neck + Vector3(0, 0.1, 0))
 	var k := clampf(delta * HEAD_SPEED, 0.0, 1.0)
 	_look.x = lerp_angle(_look.x, target.x, k)
@@ -181,8 +181,23 @@ class HeadShrink extends SkeletonModifier3D:
 		if sk and bone >= 0:
 			sk.set_bone_pose_scale(bone, Vector3.ONE * 0.55)
 
-## Body in the role's colors: main surfaces take the body color, the joint bands a darker one.
+# --- the dress step: what the body looks like (BlockyBody overrides these three) ---
+
+## Model scale for this role.
+func _scale_for(_data: CharacterData) -> float:
+	return SCALE
+
+## Open the mouth 0..1 (speech amplitude).
+func _set_mouth(open: float) -> void:
+	_mouth.scale.y = lerpf(0.15, 1.0, open)
+
+## Body in the role's colors (main surfaces the body color, joint bands a darker one) and the
+## role's head, with the mannequin's own head shrunk inside it.
 func _dress(data: CharacterData) -> void:
+	var shrink := HeadShrink.new()
+	shrink.bone = _head_bone
+	_skeleton.add_child(shrink)
+	_mouth = MannequinBody.build_head(_head, data)
 	var main := MannequinBody.mat(data.body_color, 0.7)
 	var joints := MannequinBody.mat(data.body_color.darkened(0.45), 0.8)
 	for mi in _model.find_children("*", "MeshInstance3D", true, false):

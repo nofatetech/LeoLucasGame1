@@ -32,6 +32,27 @@ extends Resource
 ## Where the mouth sits, relative to the character's feet-at-origin (image look only).
 @export var mouth_offset := Vector2(0, -140)
 
+@export_group("3D body")
+## Which body plays this role on a 3D stage. "auto": the rigged mannequin (RiggedBody) when
+## actors/ual/ is there, else the procedural one. "blocky": block figure on the same rig
+## (BlockyBody), dressed by the fields below. `render.sh --body <type>` overrides it for a render.
+@export_enum("auto", "rigged", "mannequin", "blocky") var body := "auto"
+## Blocky proportions: "kid" is smaller with a bigger head.
+@export_enum("adult", "kid") var build := "adult"
+## Blocky clothes; the shirt is body_color, skin and hair are skin_color and hair_color.
+@export var pants_color := Color(0.22, 0.27, 0.4)
+@export var shoe_color := Color(0.12, 0.1, 0.09)
+@export var long_sleeves := false
+## Blocky: a picture on the shirt front (logo, uniform, band tee); transparent areas show the shirt.
+@export var shirt_texture: Texture2D
+## Blocky: replaces the pixel face (eyes and a talking mouth) on the head front.
+@export var face_texture: Texture2D
+## Blocky: items from BlockyBody.KIT (cap, hard_hat, hair_short, hair_long, glasses, beard,
+## apron, backpack, crown, horns). A role with has_hair and no hair_* item gets hair_short.
+@export var accessories: Array[String] = []
+## Blocky: a color per accessory, e.g. {"cap": Color(0.8, 0.1, 0.1)}; else its default.
+@export var accessory_colors: Dictionary = {}
+
 @export_group("Language & Voice")
 ## Character's main language ("" = inherit from episode/show). Overrides episode default,
 ## is itself overridden by a per-line @lang. See docs/plan-studio-panel.md.

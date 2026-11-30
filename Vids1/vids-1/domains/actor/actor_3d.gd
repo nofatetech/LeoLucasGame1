@@ -5,8 +5,9 @@
 #
 # Staging (where the actor is, where they walk, sit and look) lives here; how they look and
 # move their limbs is the body's job: RiggedBody (Quaternius mannequin + animation library,
-# the default when actors/ual/ is in the repo) or MannequinBody (procedural, no asset).
-# `--body mannequin` forces the procedural one. Both wear the role's head and colors.
+# the default when actors/ual/ is in the repo), BlockyBody (block figure on the same rig) or
+# MannequinBody (procedural, no asset). The role's CharacterData.body picks one; `--body
+# mannequin|rigged|blocky` forces it for a render. All wear the role's colors.
 #
 # Motion is deterministic: everything advances from the frame delta, which Movie Maker fixes.
 class_name Actor3D
@@ -49,11 +50,15 @@ func _ready() -> void:
 	_voice = AudioStreamPlayer.new()
 	_voice.name = "Voice"
 	add_child(_voice)
-	var want := _cmdline_value("--body")
-	if want != "mannequin" and RiggedBody.available():
-		body = RiggedBody.new()
-	else:
+	var want := _cmdline_value("--body")   # render.sh --body overrides the role's choice
+	if want == "":
+		want = data.body
+	if want == "mannequin" or not RiggedBody.available():
 		body = MannequinBody.new()
+	elif want == "blocky":
+		body = BlockyBody.new()
+	else:
+		body = RiggedBody.new()
 	body.name = "Body"
 	add_child(body)
 	body.build(self)

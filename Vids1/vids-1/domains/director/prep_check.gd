@@ -94,6 +94,8 @@ func _check_cast(fallback_lang: String) -> void:
 			warnings.append("Voice: %s has no voice for language '%s' (a tone stands in)" % [id, lang])
 		sheet.append("Cast: %-10s %-14s %2d line%s  voice %s" % [_aliases_of(id), "(" + data.display_name + ")",
 			lines[id], " " if lines[id] == 1 else "s", voice])
+		for n in BlockyBody.unknown_accessories(data.accessories):
+			warnings.append("Look: %s has an unknown accessory '%s' (known: %s)" % [id, n, ", ".join(BlockyBody.KIT.keys())])
 		if c:
 			c.free()
 

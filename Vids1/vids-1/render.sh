@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # render.sh - render an episode to MP4 from the command line (same steps as the Studio dock).
 #
-#   ./render.sh <episode> [style] [--lang <code>] [--stage 2d|3d] [--body mannequin]
+#   ./render.sh <episode> [style] [--lang <code>] [--stage 2d|3d] [--body mannequin|rigged|blocky]
 #               [--tier previs] [--check | --no-check] [--lufs -16|off]
 #
 #   <episode>  name (cow), file (cow.md) or path (episodes/cow.md)
@@ -11,8 +11,9 @@
 #   --lang     fallback language below the script's own `language:`
 #   --stage    render on the flat 2D stage or the 3D stage (default: the episode's `stage:`).
 #              A forced stage suffixes the output (output/cookie_3d.mp4).
-#   --body     3D only: `mannequin` uses the procedural actors instead of the rigged ones
-#              (output gets a _mannequin suffix).
+#   --body     3D only: every actor gets this body (mannequin = procedural, rigged, blocky),
+#              whatever their character's `body` says
+#              (output gets a _<body> suffix).
 #   --tier     previs: a fast draft: half the output size; in 3D also grey sets, no GI/fog/
 #              point shadows, and the shot name + timecode burnt in. Output gets a _previs
 #              suffix. Default: final.
