@@ -1,5 +1,0 @@
-id,customer,dock,qty,status,days_late
-1042,Acme Foods,dock_2,120,late,2
-1043,Bolt Hardware,dock_1,80,on_time,0
-1044,Cora Pharma,dock_2,200,on_time,0
-1045,Dune Textiles,dock_1,45,late,1
